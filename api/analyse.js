@@ -161,8 +161,9 @@ Rules:
       body: JSON.stringify({
         model: 'claude-sonnet-5',
         max_tokens: 4096,
-        temperature: 0, // analytical/scoring task, not creative writing —
-        // maximise consistency so the same CV gets the same result
+        // NOTE: do NOT send `temperature` — claude-sonnet-5 rejects it with
+        // "`temperature` is deprecated for this model" (HTTP 400), which made
+        // every scan fall back to the heuristic scorer.
         messages: [{ role: 'user', content: prompt }]
       })
     });

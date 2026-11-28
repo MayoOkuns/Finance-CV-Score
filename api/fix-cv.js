@@ -332,7 +332,7 @@ Include EVERY section, role, degree, activity and bullet. If dates sit on the sa
       body: JSON.stringify({
         model: 'claude-sonnet-5',
         max_tokens: maxTokens, // thinking tokens count against this
-        temperature: 0,
+        // no `temperature`: deprecated for claude-sonnet-5 (the API returns a 400)
         messages: [{ role: 'user', content: prompt }]
       })
     });
