@@ -139,6 +139,36 @@
   .unlock-mini-btn { background:var(--accent); color:white; font-size:13px; font-weight:600; padding:9px 20px; border-radius:8px; border:none; cursor:pointer; transition:opacity .15s; margin-top:4px; }
   .unlock-mini-btn:hover { opacity:.88; }
 
+  /* FIX MY CV (CV Pro) */
+  .fix-card { background:var(--white); border-radius:16px; padding:28px 32px; margin-bottom:24px; border:1.5px solid var(--accent); }
+  .fix-card h3 { font-size:14px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }
+  .fix-intro { font-size:14px; color:var(--ink-mid); line-height:1.6; margin-bottom:14px; }
+  .fix-intro:empty { display:none; }
+  .fix-lead { font-size:13px; color:var(--ink-mid); line-height:1.55; margin:6px 0 4px; }
+  .fix-btn { background:var(--accent); color:#fff; font-size:14px; font-weight:600; padding:12px 22px; border-radius:10px; border:none; cursor:pointer; font-family:'Inter',sans-serif; transition:opacity .15s; }
+  .fix-btn:hover { opacity:.88; }
+  .fix-btn:disabled { opacity:.55; cursor:wait; }
+  .fix-btn.secondary { background:var(--surface); color:var(--ink); border:1.5px solid var(--border); }
+  .fix-btn.small { font-size:12px; padding:7px 12px; margin-top:10px; }
+  .fix-item { border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-top:14px; }
+  .fix-item-head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .fix-where { font-size:12px; font-weight:600; color:var(--ink-light); }
+  .fix-tag { font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; background:var(--accent-light); color:var(--accent); }
+  .fix-peer { font-size:12px; color:var(--ink-mid); background:var(--surface); border-radius:8px; padding:8px 10px; margin-bottom:10px; line-height:1.5; }
+  .fix-before, .fix-after { font-size:13.5px; line-height:1.55; padding:10px 12px; border-radius:8px; }
+  .fix-before { background:#FEF2F2; color:#7F1D1D; }
+  .fix-after { background:#F0FDF4; color:#14532D; margin-top:8px; }
+  .fix-lbl { display:block; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; margin-bottom:3px; opacity:.75; }
+  .fix-why { font-size:12px; color:var(--ink-light); margin-top:8px; line-height:1.5; }
+  .fix-ph { background:#FEF08A; color:#713F12; padding:0 3px; border-radius:3px; }
+  .fix-locked { margin-top:16px; border:1.5px dashed var(--border); border-radius:12px; padding:20px 18px; text-align:center; background:var(--surface); display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .fix-actions-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
+  .fix-note { font-size:12px; color:var(--ink-light); line-height:1.5; margin-top:12px; }
+  .fix-error { background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; border-radius:8px; padding:10px 12px; font-size:13px; margin-top:12px; line-height:1.5; }
+  .fix-emailrow { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .fix-emailrow input { flex:1; min-width:200px; padding:10px 12px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; font-family:'Inter',sans-serif; }
+  @media (max-width:600px) { .fix-card { padding:20px 18px; } }
+
   /* PAYWALL CARD */
   .paywall-card { background:var(--ink); border-radius:16px; padding:40px 36px; margin-bottom:24px; text-align:center; position:relative; overflow:hidden; }
   .paywall-card::before { content:''; position:absolute; top:-60px; right:-60px; width:220px; height:220px; background:radial-gradient(circle,rgba(37,99,235,.3) 0%,transparent 70%); border-radius:50%; }
@@ -546,6 +576,16 @@
     </div>
   </div>
 
+  <!-- FIX MY CV — free users get one sample fix; CV Pro gets the full set and a
+       clean one-page Word CV. Revealed by initFixCard() once the email gate is passed. -->
+  <div class="fix-card" id="fixCard" style="display:none">
+    <h3>✨ Fix my CV</h3>
+    <p class="fix-intro" id="fixIntro"></p>
+    <div id="fixActions"></div>
+    <div id="fixStatus" role="status" aria-live="polite"></div>
+    <div id="fixResults"></div>
+  </div>
+
   <!-- JD MATCH CARD (shown if JD was provided) -->
   <div class="jd-match-card" id="jdMatchCard" style="display:none">
     <div class="jd-match-header">
@@ -622,6 +662,8 @@
       </div>
 
       <div class="feature-list">
+        <div class="feature-row"><span class="feature-check">✓</span>AI rewrites of your weakest bullets, ranked by real peer data</div>
+        <div class="feature-row"><span class="feature-check">✓</span>Download your improved CV as a clean one-page Word file</div>
         <div class="feature-row"><span class="feature-check">✓</span>Percentile ranking vs real finance CVs</div>
         <div class="feature-row"><span class="feature-check">✓</span>Full keyword gap analysis for your sub-sector</div>
         <div class="feature-row"><span class="feature-check">✓</span>Full JD match score and all missing terms</div>
@@ -1757,6 +1799,406 @@
     }, 800);
   }
 
+  // ───────── Word CV template (fixed layout; input is the structured CV from /api/fix-cv) ─────────
+  // Fixed, ATS-safe finance CV template. Input is the STRUCTURED cv object
+  // returned by /api/fix-cv — layout is decided here, never by the model.
+  // `docx` is the docx library namespace (browser global or require('docx')).
+  function buildCvDocx(docx, cv) {
+    const { Document, Paragraph, TextRun, TabStopType, AlignmentType, BorderStyle, LevelFormat } = docx;
+
+    const PAGE_W = 11906, MARGIN = 850;                 // A4, 1.5cm margins (twips)
+    const CONTENT_W = PAGE_W - MARGIN * 2;              // right tab stop position
+    const FONT = 'Arial';                               // universally ATS/Word safe
+
+    // Pick a font size so a typical CV lands on one page (finance convention).
+    const est = (() => {
+      let lines = 3;
+      (cv.sections || []).forEach(s => {
+        lines += 2;
+        (s.entries || []).forEach(e => {
+          lines += (e.subtitle || e.subright) ? 2 : 1;
+          (e.bullets || []).forEach(b => { lines += Math.ceil(b.length / 105); });
+        });
+        (s.lines || []).forEach(l => { lines += Math.ceil(l.length / 105); });
+      });
+      return lines;
+    })();
+    const size = est <= 52 ? 20 : est <= 58 ? 19 : 18;  // half-points: 10pt / 9.5pt / 9pt
+
+    const run = (text, o = {}) => new TextRun({ text, font: FONT, size: o.size || size, bold: !!o.bold, italics: !!o.italics });
+    // [Bracketed placeholders] are highlighted yellow so they can't be sent unfilled.
+    const richRuns = (text, o = {}) => String(text).split(/(\[[^\]]*\])/).filter(Boolean).map(part =>
+      /^\[[^\]]*\]$/.test(part)
+        ? new TextRun({ text: part, font: FONT, size: o.size || size, bold: !!o.bold, italics: !!o.italics, highlight: 'yellow' })
+        : run(part, o));
+
+    const children = [];
+
+    children.push(new Paragraph({
+      alignment: AlignmentType.CENTER, spacing: { after: 40 },
+      children: [run(cv.name, { bold: true, size: 32 })]
+    }));
+    if (cv.contact && cv.contact.length) {
+      children.push(new Paragraph({
+        alignment: AlignmentType.CENTER, spacing: { after: 120 },
+        children: [run(cv.contact.join('  |  '), { size: size - 1 })]
+      }));
+    }
+
+    const leftRight = (left, right, o = {}) => new Paragraph({
+      tabStops: [{ type: TabStopType.RIGHT, position: CONTENT_W }],
+      spacing: { before: o.before || 0, after: o.after || 0 },
+      keepNext: true,
+      children: [run(left, o), ...(right ? [new TextRun({ text: '\t', font: FONT, size }), run(right, { bold: o.rightBold, italics: o.italics })] : [])]
+    });
+
+    (cv.sections || []).forEach(sec => {
+      children.push(new Paragraph({
+        keepNext: true,
+        spacing: { before: 160, after: 70 },
+        border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '000000', space: 1 } },
+        children: [run(sec.title, { bold: true, size: size + 1 })]
+      }));
+
+      (sec.entries || []).forEach((e, idx) => {
+        if (e.title || e.right) children.push(leftRight(e.title || '', e.right, { bold: true, before: idx === 0 ? 0 : 70 }));
+        if (e.subtitle || e.subright) children.push(leftRight(e.subtitle || '', e.subright, { italics: true }));
+        (e.bullets || []).forEach(b => {
+          children.push(new Paragraph({
+            numbering: { reference: 'cvBullets', level: 0 },
+            spacing: { before: 10, after: 10 },
+            children: richRuns(b)
+          }));
+        });
+      });
+
+      (sec.lines || []).forEach(l => {
+        children.push(new Paragraph({ spacing: { before: 10, after: 10 }, children: richRuns(l) }));
+      });
+    });
+
+    return new Document({
+      creator: 'Finance Career Vault',
+      title: `${cv.name} - CV`,
+      numbering: {
+        config: [{
+          reference: 'cvBullets',
+          levels: [{
+            level: 0, format: LevelFormat.BULLET, text: '•', alignment: AlignmentType.LEFT,
+            style: { paragraph: { indent: { left: 340, hanging: 200 } } }
+          }]
+        }]
+      },
+      sections: [{
+        properties: { page: { size: { width: PAGE_W, height: 16838 }, margin: { top: 700, bottom: 700, left: MARGIN, right: MARGIN } } },
+        children
+      }]
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // FIX MY CV (CV Pro)
+  // Free: one sample fix. CV Pro: up to 10 bullet fixes + improved summary +
+  // a clean one-page Word CV. Entitlement is enforced server-side in
+  // /api/fix-cv — nothing here is a security boundary, it only drives the UI.
+  // All server text is rendered with textContent (never innerHTML).
+  // ═══════════════════════════════════════════════════════════════════
+  const FIX_ISSUE_LABELS = {
+    weak_summary: 'Weak summary', duties_not_outcomes: 'Duties, not outcomes',
+    no_market_interest_evidence: 'No market-interest evidence', generic_not_tailored: 'Generic, not tailored',
+    no_quantified_achievements: 'No quantified results', missing_keywords: 'Missing keywords',
+    weak_formatting: 'Weak formatting', no_leadership_evidence: 'No leadership evidence',
+    cv_too_long: 'CV too long', no_interview_prep_signal: 'No interview-prep signal'
+  };
+  const FIX_CV_NOTES = {
+    unparseable: "We couldn't safely rebuild your CV as a Word file this time. Copy the improved bullets above into your own CV instead.",
+    content_missing: "We couldn't rebuild your whole CV reliably (some content didn't carry over), so we've held back the Word file rather than risk dropping something. Copy the improved bullets above into your own CV instead.",
+    numbers_not_in_original: "We held back the Word file because the rebuild contained a number that isn't in your original CV. Copy the improved bullets above into your own CV instead."
+  };
+  const DOCX_SRC = [
+    'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
+    'https://unpkg.com/docx@8.5.0/build/index.umd.js'
+  ];
+  const DOCX_SRI = 'sha384-4xaIisuLEy2lo2HkB2C4rEf7v8jbTb2kuogX6TkuEt9feTWKBSFSOzsqNNbV+sKh';
+
+  let fixData = null, fixBusy = false, fixAltEmail = '';
+
+  function fxEl(id) { return document.getElementById(id); }
+  function fxNode(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  // [Bracketed placeholders] are highlighted so they can't be missed.
+  function fxWithPlaceholders(el, text) {
+    String(text).split(/(\[[^\]]*\])/).filter(Boolean).forEach(part => {
+      if (/^\[[^\]]*\]$/.test(part)) el.appendChild(fxNode('mark', 'fix-ph', part));
+      else el.appendChild(document.createTextNode(part));
+    });
+    return el;
+  }
+  function fxTrack(name, props) {
+    trackEvent(name, props);
+    if (typeof gtag !== 'undefined') { try { gtag('event', name, Object.assign({ event_category: 'fix' }, props || {})); } catch (e) {} }
+  }
+  function fxEmail() {
+    try { return fixAltEmail || localStorage.getItem('fcv_pro_owner_email') || ''; } catch (e) { return fixAltEmail || ''; }
+  }
+  function fxIndLabel() { return (industryLabels && industryLabels[selectedIndustry]) || 'finance'; }
+
+  function initFixCard() {
+    const card = fxEl('fixCard');
+    if (!card) return;
+    if (!cvText || !analysisData) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    renderFixControls();
+  }
+
+  function resetFixCard() {
+    fixData = null; fixBusy = false; fixAltEmail = '';
+    const card = fxEl('fixCard');
+    if (!card) return;
+    card.style.display = 'none';
+    ['fixActions', 'fixStatus', 'fixResults'].forEach(id => { const e = fxEl(id); if (e) e.innerHTML = ''; });
+  }
+
+  function renderFixControls() {
+    const card = fxEl('fixCard');
+    if (!card || card.style.display === 'none') return;
+    const intro = fxEl('fixIntro'), actions = fxEl('fixActions');
+    actions.innerHTML = '';
+    // A free sample shown before purchase must lose its upsell once they have Pro.
+    if (proUnlocked) { const lk = card.querySelector('.fix-locked'); if (lk) lk.remove(); }
+    const haveFull = !!(fixData && fixData.mode === 'full');
+    if (proUnlocked) {
+      intro.textContent = haveFull ? '' :
+        `Your weakest bullets rewritten for ${fxIndLabel()} roles, ranked by how much each issue costs CVs like yours, plus a clean one-page Word version of your CV. Nothing is invented: where a number is missing you'll see a highlighted [placeholder] to fill in.`;
+      if (!haveFull) {
+        const b = fxNode('button', 'fix-btn', '✨ Fix my CV');
+        b.id = 'fixRunBtn';
+        b.onclick = () => requestFix('full');
+        actions.appendChild(b);
+      }
+    } else {
+      intro.textContent = fixData ? '' :
+        'Knowing what is wrong is half the job. See one of your own weak bullets rewritten, free. CV Pro rewrites the rest and gives you a clean one-page Word CV.';
+      if (!fixData) {
+        const b = fxNode('button', 'fix-btn', 'Show me one free fix');
+        b.id = 'fixRunBtn';
+        b.onclick = () => requestFix('sample');
+        actions.appendChild(b);
+      }
+    }
+  }
+
+  function fxStatus(kind, msg) {
+    const s = fxEl('fixStatus');
+    s.innerHTML = '';
+    if (!msg) return;
+    if (kind === 'loading') {
+      const wrap = fxNode('div', 'rewrite-loading');
+      wrap.appendChild(fxNode('div', 'rewrite-spinner'));
+      wrap.appendChild(fxNode('p', 'fix-note', msg));
+      s.appendChild(wrap);
+    } else {
+      s.appendChild(fxNode('div', 'fix-error', msg));
+    }
+  }
+
+  function fxNeedEmailForm() {
+    const s = fxEl('fixStatus');
+    s.innerHTML = '';
+    const box = fxNode('div', 'fix-error');
+    box.appendChild(fxNode('p', null, "We couldn't find a CV Pro purchase for " + (fxEmail() || 'this browser') + '. If you paid a moment ago, give it a minute and retry. If you paid with a different email, enter it here:'));
+    const row = fxNode('div', 'fix-emailrow');
+    const input = document.createElement('input');
+    input.type = 'email'; input.id = 'fixAltEmailInput'; input.placeholder = 'email used at checkout'; input.autocomplete = 'email';
+    const go = fxNode('button', 'fix-btn', 'Retry');
+    go.onclick = () => {
+      const v = input.value.trim().toLowerCase();
+      if (!v || !v.includes('@')) { showToast('Please enter a valid email address.'); return; }
+      fixAltEmail = v;
+      requestFix('full');
+    };
+    row.appendChild(input); row.appendChild(go);
+    box.appendChild(row);
+    s.appendChild(box);
+  }
+
+  async function requestFix(mode) {
+    if (fixBusy) return;
+    if (!cvText) { showToast('Please run a scan first.'); return; }
+    fixBusy = true;
+    const btn = fxEl('fixRunBtn');
+    if (btn) btn.disabled = true;
+    fxTrack(mode === 'full' ? 'fix_full_requested' : 'fix_sample_requested', { industry: selectedIndustry });
+    fxStatus('loading', mode === 'full'
+      ? 'Rewriting your weakest bullets and building your CV. This takes about a minute.'
+      : 'Rewriting one of your weakest bullets. This takes about 20 seconds.');
+    try {
+      const res = await fetch('/api/fix-cv', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cvText, industry: selectedIndustry, jobRole, jdText, mode,
+          email: fxEmail(),
+          issueTags: (analysisData && analysisData.issueTags) || [],
+          missingKeywords: (analysisData && analysisData.keywordsMissing) || []
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 402) { fxNeedEmailForm(); if (btn) btn.disabled = false; return; }
+      if (!res.ok || !data.success) {
+        fxStatus('error', (data && data.error) || 'Something went wrong. Please try again.');
+        if (btn) btn.disabled = false;
+        return;
+      }
+      fixData = data;
+      fxStatus('', '');
+      renderFix(data);
+      renderFixControls();
+      fxTrack(mode === 'full' ? 'fix_full_generated' : 'fix_sample_shown', { fixes: data.fixes.length, has_cv: !!data.cv });
+    } catch (e) {
+      console.error('Fix request failed:', e);
+      fxStatus('error', 'Network error. Please check your connection and try again.');
+      if (btn) btn.disabled = false;
+    } finally {
+      fixBusy = false;
+    }
+  }
+
+  function fxPeerLine(p) {
+    const scope = p.scope === 'industry' ? fxIndLabel() + ' CVs' : 'finance CVs';
+    let t = `Seen in ${p.prevalencePct}% of ${scope} we've scanned.`;
+    if (p.delta > 0) t += ` CVs without it average ${p.avgWithout}, versus ${p.avgWith} with it (${p.delta} points higher, ${p.n} scans).`;
+    return t;
+  }
+
+  async function fxCopy(text, okMsg) {
+    try { await navigator.clipboard.writeText(text); showToast(okMsg || '✓ Copied'); }
+    catch (e) { showToast('Could not copy automatically. Select the text and copy it manually.'); }
+  }
+
+  function fxFixCard(f) {
+    const item = fxNode('div', 'fix-item');
+    const head = fxNode('div', 'fix-item-head');
+    if (f.where) head.appendChild(fxNode('span', 'fix-where', f.where));
+    if (f.issueTag && FIX_ISSUE_LABELS[f.issueTag]) head.appendChild(fxNode('span', 'fix-tag', FIX_ISSUE_LABELS[f.issueTag]));
+    item.appendChild(head);
+    if (f.peer) item.appendChild(fxNode('div', 'fix-peer', fxPeerLine(f.peer)));
+    const before = fxNode('div', 'fix-before');
+    before.appendChild(fxNode('span', 'fix-lbl', 'Your CV now'));
+    before.appendChild(document.createTextNode(f.original));
+    const after = fxNode('div', 'fix-after');
+    after.appendChild(fxNode('span', 'fix-lbl', 'Improved'));
+    fxWithPlaceholders(after, f.improved);
+    item.appendChild(before); item.appendChild(after);
+    if (f.why) item.appendChild(fxNode('p', 'fix-why', f.why));
+    if (f.placeholders && f.placeholders.length) item.appendChild(fxNode('p', 'fix-why', 'Fill in: ' + f.placeholders.join('; ')));
+    const copy = fxNode('button', 'fix-btn secondary small', 'Copy improved bullet');
+    copy.onclick = () => fxCopy(f.improved, '✓ Bullet copied');
+    item.appendChild(copy);
+    return item;
+  }
+
+  function renderFix(data) {
+    const out = fxEl('fixResults');
+    out.innerHTML = '';
+    const anyPeer = data.fixes.some(f => f.peer);
+
+    if (data.mode === 'sample') {
+      out.appendChild(fxNode('p', 'fix-lead', 'Here is one of your weakest bullets, rewritten:'));
+    } else if (anyPeer) {
+      const maxN = Math.max.apply(null, data.fixes.filter(f => f.peer).map(f => f.peer.n));
+      out.appendChild(fxNode('p', 'fix-lead',
+        `Ordered by how much each issue costs in real CVs we've scanned (up to ${maxN} scans). These are averages across scanned CVs, not a guarantee of what a fix will do for yours.`));
+    }
+
+    if (data.mode === 'full' && data.summary) {
+      const s = fxNode('div', 'fix-item');
+      s.appendChild(fxNode('div', 'fix-item-head')).appendChild(fxNode('span', 'fix-where', 'Profile / summary'));
+      const b = fxNode('div', 'fix-before'); b.appendChild(fxNode('span', 'fix-lbl', 'Your CV now')); b.appendChild(document.createTextNode(data.summary.original));
+      const a = fxNode('div', 'fix-after'); a.appendChild(fxNode('span', 'fix-lbl', 'Improved')); fxWithPlaceholders(a, data.summary.improved);
+      s.appendChild(b); s.appendChild(a);
+      const c = fxNode('button', 'fix-btn secondary small', 'Copy improved summary');
+      c.onclick = () => fxCopy(data.summary.improved, '✓ Summary copied');
+      s.appendChild(c);
+      out.appendChild(s);
+    }
+
+    data.fixes.forEach(f => out.appendChild(fxFixCard(f)));
+
+    if (data.mode === 'sample') {
+      const lock = fxNode('div', 'fix-locked');
+      lock.appendChild(fxNode('div', 'lock-icon', '🔒'));
+      lock.appendChild(fxNode('p', 'lock-label', 'CV Pro rewrites up to 10 bullets and your summary, then builds a clean one-page Word CV'));
+      lock.appendChild(fxNode('p', 'lock-sub', 'Plus your key issues, percentile ranking and keyword analysis. One payment, no subscription.'));
+      const b = fxNode('button', 'unlock-mini-btn', 'Unlock CV Pro — £7.99');
+      b.onclick = () => { fxTrack('fix_unlock_clicked', { industry: selectedIndustry }); openPaymentModal(); };
+      lock.appendChild(b);
+      out.appendChild(lock);
+      return;
+    }
+
+    // Full: actions + honest notes
+    const actions = fxNode('div', 'fix-actions-row');
+    const copyAll = fxNode('button', 'fix-btn secondary', 'Copy all improved bullets');
+    copyAll.onclick = () => fxCopy(
+      (data.summary ? data.summary.improved + '\n\n' : '') + data.fixes.map(f => '• ' + f.improved).join('\n'),
+      '✓ All improved bullets copied');
+    actions.appendChild(copyAll);
+    if (data.cv) {
+      const dl = fxNode('button', 'fix-btn', '⬇ Download formatted CV (.docx)');
+      dl.id = 'fixDownloadBtn';
+      dl.onclick = downloadFixedCv;
+      actions.appendChild(dl);
+    }
+    out.appendChild(actions);
+    if (!data.cv && data.cvNote && FIX_CV_NOTES[data.cvNote]) out.appendChild(fxNode('div', 'fix-error', FIX_CV_NOTES[data.cvNote]));
+    out.appendChild(fxNode('p', 'fix-note',
+      'AI-generated: check every line is accurate before you send it. Highlighted [placeholders] must be replaced with your real figures. The Word file uses a plain one-page format that applicant tracking systems read reliably.'));
+  }
+
+  function loadDocxLib() {
+    if (window.docx && window.docx.Packer) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      let i = 0;
+      const next = () => {
+        if (i >= DOCX_SRC.length) { reject(new Error('docx library failed to load')); return; }
+        const s = document.createElement('script');
+        s.src = DOCX_SRC[i++];
+        s.integrity = DOCX_SRI; s.crossOrigin = 'anonymous';
+        s.onload = () => (window.docx && window.docx.Packer) ? resolve() : next();
+        s.onerror = () => { s.remove(); next(); };
+        document.head.appendChild(s);
+      };
+      next();
+    });
+  }
+
+  async function downloadFixedCv() {
+    if (!fixData || !fixData.cv) return;
+    const btn = fxEl('fixDownloadBtn');
+    const old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
+    fxTrack('fix_download_clicked', { industry: selectedIndustry });
+    try {
+      await loadDocxLib();
+      const blob = await window.docx.Packer.toBlob(buildCvDocx(window.docx, fixData.cv));
+      const safe = (fixData.cv.name || 'CV').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'CV';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = safe + '-CV-improved.docx';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    } catch (e) {
+      console.error('CV download failed:', e);
+      showToast("Couldn't build the Word file. You can still copy the improved bullets above.");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = old; }
+    }
+  }
+
   function userHasProAccess() { return proUnlocked; }
 
   function unlockPro() {
@@ -1789,8 +2231,9 @@
       if (issuesLockOverlay) issuesLockOverlay.style.display = 'none';
     } catch(e) {}
 
+    try { renderFixControls(); } catch(e) { console.error('Fix controls refresh failed:', e); }
     setTimeout(() => document.getElementById('keywordCard').scrollIntoView({behavior:'smooth', block:'start'}), 300);
-    showToast('🎉 Pro unlocked! Your full keyword analysis and percentile ranking are ready.');
+    showToast('🎉 Pro unlocked! Your key issues, percentile, keyword analysis and CV fixes are ready.');
   }
 
     async function generateRewrite() {
@@ -2267,11 +2710,10 @@ BSc Business Management | University of Manchester | 2015–2018`;
 
     document.getElementById('navTag').style.display='';
     document.getElementById('navProBadge').style.display='none';
-    document.getElementById('rewriteLoading').style.display='block';
-    document.getElementById('rewriteBody').style.display='none';
     document.getElementById('payBtn').disabled=false;
     document.getElementById('payBtn').innerHTML='🔒 Pay £7.99 — Secure Checkout';
     cvText=''; analysisData=null; rewriteText='';
+    try { resetFixCard(); } catch(e) {}
     window.scrollTo({top:0,behavior:'smooth'});
   }
 
@@ -2327,6 +2769,9 @@ BSc Business Management | University of Manchester | 2015–2018`;
     } catch(e) {
       console.error('[CV Pro check] Error reading localStorage flag:', e);
     }
+
+    // Reveal the Fix card (sample for everyone, full set for CV Pro).
+    try { initFixCard(); } catch(e) { console.error('Fix card init failed:', e); }
   }
 
   async function submitEmailGate() {
