@@ -340,21 +340,24 @@ Include EVERY section, role, degree, activity and bullet. If dates sit on the sa
     if (data.error) throw new Error(`${data.error.type}: ${data.error.message}`);
     const raw = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
     const m = raw.match(/\{[\s\S]*\}/);
-    if (!m) throw new Error(`no JSON (stop_reason ${data.stop_reason})`);
-    return JSON.parse(m[0]);
+    if (!m) throw new Error(`no JSON (stop_reason ${data.stop_reason}; blocks ${(data.content || []).map(b => b.type).join(',') || 'none'})`);
+    try { return JSON.parse(m[0]); }
+    catch (e) { throw new Error(`JSON parse failed (stop_reason ${data.stop_reason}): ${e.message}`); }
   }
 
   let parsed, structRaw = null;
   try {
-    const jobs = [callClaude(fixPrompt, mode === 'full' ? 6000 : 2500)];
+    const jobs = [callClaude(fixPrompt, mode === 'full' ? 8000 : 6000)];
     if (mode === 'full') {
       // A structure failure must NOT sink the fixes — it only withholds the download.
-      jobs.push(callClaude(structPrompt, 6000).catch(e => { console.error('fix-cv structure call failed:', e.message); return null; }));
+      jobs.push(callClaude(structPrompt, 8000).catch(e => { console.error('fix-cv structure call failed:', e.message); return null; }));
     }
     [parsed, structRaw] = await Promise.all(jobs);
   } catch (err) {
     console.error('fix-cv model error:', err.message);
-    return res.status(500).json({ error: 'Fix temporarily unavailable. Please try again.' });
+    // TEMPORARY diagnostic (visible in the browser Network tab, like /api/analyse
+    // had). Remove once the feature is confirmed working.
+    return res.status(500).json({ error: 'Fix temporarily unavailable. Please try again.', debug: { message: String(err.message).slice(0, 300) } });
   }
 
   // ── Validate: drop anything that isn't grounded in the real CV
