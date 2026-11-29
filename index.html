@@ -317,7 +317,7 @@
   /* PERCENTILE CARD */
   .percentile-card { background:var(--white); border-radius:16px; padding:28px 32px; margin-bottom:24px; border:1px solid var(--border); position:relative; overflow:hidden; }
   .percentile-header h3 { font-family:'Instrument Serif',serif; font-size:20px; letter-spacing:-0.3px; }
-  .percentile-body { margin-top:20px; filter:blur(5px); user-select:none; pointer-events:none; }
+  .percentile-body { margin-top:20px; }
   .percentile-bar-track { position:relative; height:14px; border-radius:7px; background:linear-gradient(90deg,#FEE2E2 0%,#FEF3C7 35%,#FEF9C3 55%,#DCFCE7 80%,#BBF7D0 100%); margin-bottom:8px; }
   .percentile-marker { position:absolute; top:-26px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; }
   .percentile-marker::after { content:''; display:block; width:2px; height:34px; background:var(--ink); margin-top:2px; }
@@ -510,7 +510,7 @@
   <!-- PRO BANNER (hidden until unlocked) -->
   <div class="pro-banner" id="proBanner">
     <span class="pro-badge">Pro</span>
-    <div class="pro-banner-text"><strong>Pro unlocked.</strong> Your full keyword gap analysis, percentile ranking, and JD match are ready below.</div>
+    <div class="pro-banner-text"><strong>Pro unlocked.</strong> Your full CV fix, Word download and JD match are ready below.</div>
   </div>
 
   <!-- SCORE — blurred until email gate is passed -->
@@ -525,23 +525,57 @@
     </div>
   </div>
 
-  <!-- BREAKDOWN + ISSUES — hidden behind email gate until unlocked -->
+  <!-- DIAGNOSIS + FIX — all behind the email gate only. Order: percentile → issues → keywords → Fix (the only paid part) → breakdown. -->
   <div id="gatedContent" style="display:none">
-    <!-- BREAKDOWN -->
-    <div class="breakdown-card"><h3>Score Breakdown</h3><div id="breakdownBars"></div></div>
+    <!-- PERCENTILE RANKING — free, directly under the score ring -->
+    <div class="percentile-card" id="percentileCard">
+      <div class="percentile-header">
+        <div>
+          <h3>How You Compare</h3>
+          <p id="percentileSub" style="font-size:13px;color:var(--ink-light);margin-top:2px"></p>
+        </div>
+      </div>
+      <div class="percentile-body" id="percentileBody">
+        <div class="percentile-bar-track">
+          <div class="percentile-bar-fill" id="percentileBarFill"></div>
+          <div class="percentile-marker" id="percentileMarker"><span id="percentileMarkerLabel"></span></div>
+        </div>
+        <div class="percentile-scale">
+          <span>0th</span><span>25th</span><span>50th</span><span>75th</span><span>100th</span>
+        </div>
+      </div>
+      <p id="percentileMethodology" style="font-size:11px;color:var(--ink-light);margin-top:14px;line-height:1.5;">
+        <strong>Methodology:</strong> Benchmarked against typical scoring patterns for this sub-sector. It is intended as a directional guide,
+        not a guarantee of recruiter outcomes.
+      </p>
+    </div>
 
-    <!-- ISSUES — the main CV Pro unlock button lives here, since this is the
-         first of the three Pro sections a visitor sees. -->
+
+    <!-- KEY ISSUES — free. The diagnosis is the hook; the fix below is the paid part. -->
     <div class="issues-card" id="issuesCard">
       <h3>Key Issues Found</h3>
       <div id="issuesList"></div>
-      <div class="keyword-lock-overlay" id="issuesLockOverlay">
-        <div class="lock-icon">🔒</div>
-        <div class="lock-label" id="issuesLockLabel">See what's actually wrong with your CV</div>
-        <div class="lock-sub">Unlocking this also unlocks your percentile ranking and keyword analysis below</div>
-        <button class="unlock-mini-btn" onclick="openPaymentModal()">Unlock Pro — £7.99</button>
-      </div>
     </div>
+
+    <!-- KEYWORDS — free -->
+    <div class="keyword-card" id="keywordCard">
+      <h3>ATS Keyword Analysis</h3>
+      <div id="keywordContent"></div>
+    </div>
+
+
+    <!-- FIX MY CV — free users get one sample fix; CV Pro gets the full set and a
+         clean one-page Word CV. Sits right after the free diagnosis (issues + keywords) so the pain leads straight to the cure. Revealed by initFixCard() once the email gate is passed. -->
+    <div class="fix-card" id="fixCard" style="display:none">
+      <h3>✨ Fix my CV</h3>
+      <p class="fix-intro" id="fixIntro"></p>
+      <div id="fixActions"></div>
+      <div id="fixStatus" role="status" aria-live="polite"></div>
+      <div id="fixResults"></div>
+    </div>
+
+    <!-- BREAKDOWN -->
+    <div class="breakdown-card"><h3>Score Breakdown</h3><div id="breakdownBars"></div></div>
   </div>
 
   <!-- EMAIL GATE — shown after score/issues, before detailed breakdown -->
@@ -554,55 +588,6 @@
       <button onclick="submitEmailGate()" id="gateBtn" style="background:var(--accent);color:white;font-size:14px;font-weight:600;padding:12px 22px;border-radius:10px;border:none;cursor:pointer;font-family:'Inter',sans-serif;white-space:nowrap;transition:opacity .15s" onmouseover="this.style.opacity='.88'" onmouseout="this.style.opacity='1'">Reveal my score</button>
     </div>
     <p style="font-size:11px;color:var(--ink-light);margin-top:8px">No spam, ever. Just your results and the occasional useful update.</p>
-  </div>
-
-  <!-- PERCENTILE RANKING — grouped directly with Issues and Keywords -->
-  <div class="percentile-card" id="percentileCard">
-    <div class="percentile-header">
-      <div>
-        <h3>How You Compare</h3>
-        <p id="percentileSub" style="font-size:13px;color:var(--ink-light);margin-top:2px"></p>
-      </div>
-    </div>
-    <div class="percentile-body" id="percentileBody">
-      <div class="percentile-bar-track">
-        <div class="percentile-bar-fill" id="percentileBarFill"></div>
-        <div class="percentile-marker" id="percentileMarker"><span id="percentileMarkerLabel"></span></div>
-      </div>
-      <div class="percentile-scale">
-        <span>0th</span><span>25th</span><span>50th</span><span>75th</span><span>100th</span>
-      </div>
-    </div>
-    <div class="percentile-lock-overlay" id="percentileLockOverlay">
-      <div class="lock-icon">🔒</div>
-      <div class="lock-label">See your percentile ranking</div>
-      <div class="lock-sub">Unlocked with CV Pro — £7.99 for this, keyword analysis & key issues</div>
-    </div>
-    <p id="percentileMethodology" style="font-size:11px;color:var(--ink-light);margin-top:14px;line-height:1.5;">
-      <strong>Methodology:</strong> Benchmarked against typical scoring patterns for this sub-sector. It is intended as a directional guide,
-      not a guarantee of recruiter outcomes.
-    </p>
-  </div>
-
-  <!-- KEYWORDS — third of the three grouped Pro sections -->
-  <div class="keyword-card" id="keywordCard">
-    <h3>ATS Keyword Analysis</h3>
-    <div id="keywordContent"></div>
-    <div class="keyword-lock-overlay" id="keywordLockOverlay">
-      <div class="lock-icon">🔒</div>
-      <div class="lock-label">Unlock full keyword analysis</div>
-      <div class="lock-sub">Unlocked with CV Pro — £7.99 for this, percentile ranking & key issues</div>
-    </div>
-  </div>
-
-  <!-- FIX MY CV — free users get one sample fix; CV Pro gets the full set and a
-       clean one-page Word CV. Revealed by initFixCard() once the email gate is passed. -->
-  <div class="fix-card" id="fixCard" style="display:none">
-    <h3>✨ Fix my CV</h3>
-    <p class="fix-intro" id="fixIntro"></p>
-    <div id="fixActions"></div>
-    <div id="fixStatus" role="status" aria-live="polite"></div>
-    <div id="fixResults"></div>
   </div>
 
   <!-- JD MATCH CARD (shown if JD was provided) -->
@@ -708,12 +693,11 @@
       <div class="feature-list">
         <div class="feature-row"><span class="feature-check">✓</span>AI rewrites of your weakest bullets, ranked by real peer data</div>
         <div class="feature-row"><span class="feature-check">✓</span>Download your improved CV as a clean one-page Word file</div>
-        <div class="feature-row"><span class="feature-check">✓</span>Percentile ranking vs real finance CVs</div>
-        <div class="feature-row"><span class="feature-check">✓</span>Full keyword gap analysis for your sub-sector</div>
         <div class="feature-row"><span class="feature-check">✓</span>Full JD match score and all missing terms</div>
         <div class="feature-row"><span class="feature-check">✓</span>Firm-specific keyword recommendations</div>
         <div class="feature-row"><span class="feature-check">✓</span>30-day money-back guarantee</div>
       </div>
+      <p style="font-size:11px;color:var(--ink-light);line-height:1.5;margin:-6px 0 16px">Your score, percentile, key issues and keyword analysis stay free. Fair use: up to 10 CV fixes per day (resets at midnight UK time).</p>
 
       <div class="modal-input-group" style="margin-bottom:8px">
         <label>Your email <span style="color:var(--ink-light);font-weight:400;font-size:11px">(pre-fills checkout)</span></label>
@@ -1650,7 +1634,7 @@
     return { percentile: Math.round(cdf * 100), mean, n };
   }
 
-  function renderPercentile(data, unlocked) {
+  function renderPercentile(data) {
     const result = calculatePercentile(data.overallScore, data.industry);
     const label = industryLabels[data.industry] || 'this sector';
     document.getElementById('percentileSub').textContent =
@@ -1663,39 +1647,29 @@
     fill.style.width = '100%';
     marker.style.left = result.percentile + '%';
 
-    if (unlocked) {
-      const ord = result.percentile >= 90 ? 'Top 10%' :
-                  result.percentile >= 75 ? 'Top 25%' :
-                  `${result.percentile}th percentile`;
-      markerLabel.textContent = ord;
-      document.getElementById('percentileBody').style.filter = 'none';
-      document.getElementById('percentileBody').style.pointerEvents = '';
-      document.getElementById('percentileLockOverlay').style.display = 'none';
-      document.getElementById('percentileSub').textContent =
-        `Your score of ${data.overallScore} places you in an estimated ${result.percentile}${ordSuffix(result.percentile)} percentile for ${label} CVs (modelled average: ${result.mean}). See methodology below.`;
+    const ord = result.percentile >= 90 ? 'Top 10%' :
+                result.percentile >= 75 ? 'Top 25%' :
+                `${result.percentile}th percentile`;
+    markerLabel.textContent = ord;
+    document.getElementById('percentileSub').textContent =
+      `Your score of ${data.overallScore} places you in an estimated ${result.percentile}${ordSuffix(result.percentile)} percentile for ${label} CVs (modelled average: ${result.mean}). See methodology below.`;
 
-      // Upgrade to REAL percentile once 30+ scores exist for this industry
-      getRealPercentile(data.overallScore, data.industry).then(real => {
-        if (real && real.isReal) {
-          marker.style.left = real.percentile + '%';
-          markerLabel.textContent = real.percentile >= 90 ? 'Top 10%' :
-            real.percentile >= 75 ? 'Top 25%' : `${real.percentile}th percentile`;
-          document.getElementById('percentileSub').textContent =
-            `Your score of ${data.overallScore} places you in the ${real.percentile}${ordSuffix(real.percentile)} percentile of ${real.sampleSize} real ${label} CVs scored on this platform.`;
-          // Update the methodology note too — it previously stayed static and
-          // contradicted the line above once real data was actually in use.
-          const methEl = document.getElementById('percentileMethodology');
-          if (methEl) {
-            methEl.innerHTML = `<strong>Methodology:</strong> This percentile is calculated from ${real.sampleSize} real, anonymised CV scores submitted by other candidates for this sub-sector on this platform — not a statistical model. It is intended as a directional guide, not a guarantee of recruiter outcomes.`;
-          }
+    // Upgrade to REAL percentile once 30+ scores exist for this industry
+    getRealPercentile(data.overallScore, data.industry).then(real => {
+      if (real && real.isReal) {
+        marker.style.left = real.percentile + '%';
+        markerLabel.textContent = real.percentile >= 90 ? 'Top 10%' :
+          real.percentile >= 75 ? 'Top 25%' : `${real.percentile}th percentile`;
+        document.getElementById('percentileSub').textContent =
+          `Your score of ${data.overallScore} places you in the ${real.percentile}${ordSuffix(real.percentile)} percentile of ${real.sampleSize} real ${label} CVs scored on this platform.`;
+        // Update the methodology note too — it previously stayed static and
+        // contradicted the line above once real data was actually in use.
+        const methEl = document.getElementById('percentileMethodology');
+        if (methEl) {
+          methEl.innerHTML = `<strong>Methodology:</strong> This percentile is calculated from ${real.sampleSize} real, anonymised CV scores submitted by other candidates for this sub-sector on this platform — not a statistical model. It is intended as a directional guide, not a guarantee of recruiter outcomes.`;
         }
-      }).catch(() => {});
-    } else {
-      markerLabel.textContent = '??';
-      marker.style.left = '50%';
-      document.getElementById('percentileBody').style.filter = 'blur(5px)';
-      document.getElementById('percentileLockOverlay').style.display = 'flex';
-    }
+      }
+    }).catch(() => {});
   }
 
   function ordSuffix(n) {
@@ -1754,34 +1728,25 @@
       setTimeout(() => document.querySelectorAll('.bar-fill').forEach(b => b.style.width = b.dataset.width+'%'), 100);
     } catch(e) { console.error('Breakdown bars render failed:', e); }
 
-    // Issues — gated behind Pro. Non-Pro users see a count teaser only;
-    // Issues — gated behind Pro. Non-Pro users see a count teaser only;
-    // titles and actionable descriptions are the paid tier's core value.
+    // Issues — free (the diagnosis is the hook; the paid part is the Fix card).
+    // Built with textContent so model output is never interpreted as HTML.
     try {
       const issuesEl = document.getElementById('issuesList'); issuesEl.innerHTML = '';
-      const issuesLockOverlay = document.getElementById('issuesLockOverlay');
-      const issuesLockLabel = document.getElementById('issuesLockLabel');
-      if (issuesLockLabel && data.issues) {
-        issuesLockLabel.textContent = `${data.issues.length} issue${data.issues.length !== 1 ? 's' : ''} found — see what's actually wrong with your CV`;
-      }
-      if (userHasProAccess()) {
-        (data.issues || []).forEach(issue => {
-          const div = document.createElement('div'); div.className='issue-item';
-          div.innerHTML=`<div class="issue-icon ${issue.severity}">${issue.icon}</div><div class="issue-content"><div class="issue-title">${issue.title}</div><div class="issue-desc">${issue.description}</div></div>`;
-          issuesEl.appendChild(div);
-        });
-        if (issuesLockOverlay) issuesLockOverlay.style.display = 'none';
-      } else {
-        if (issuesLockOverlay) issuesLockOverlay.style.display = 'block';
-      }
+      (data.issues || []).forEach(issue => {
+        const div = document.createElement('div'); div.className = 'issue-item';
+        const ic = document.createElement('div'); ic.className = 'issue-icon ' + String(issue.severity || '').replace(/[^a-z]/gi, ''); ic.textContent = issue.icon || '⚠️';
+        const ct = document.createElement('div'); ct.className = 'issue-content';
+        const ti = document.createElement('div'); ti.className = 'issue-title'; ti.textContent = issue.title || '';
+        const de = document.createElement('div'); de.className = 'issue-desc'; de.textContent = issue.description || '';
+        ct.appendChild(ti); ct.appendChild(de); div.appendChild(ic); div.appendChild(ct); issuesEl.appendChild(div);
+      });
     } catch(e) { console.error('Issues render failed:', e); }
 
-    // Keywords — respects Pro status already determined earlier in this
-    // render (e.g. a returning Pro customer recognised via the email gate).
-    try { renderKeywords(data, userHasProAccess()); } catch(e) { console.error('Keywords render failed:', e); }
+    // Keywords — free
+    try { renderKeywords(data); } catch(e) { console.error('Keywords render failed:', e); }
 
-    // Percentile
-    try { renderPercentile(data, userHasProAccess()); } catch(e) { console.error('Percentile render failed:', e); }
+    // Percentile — free
+    try { renderPercentile(data); } catch(e) { console.error('Percentile render failed:', e); }
 
     // JD match
     try { if (jdText) showJDMatch(analyseJDMatch(cvText, jdText)); } catch(e) { console.error('JD match render failed:', e); }
@@ -1795,28 +1760,19 @@
     } catch(e) { console.error('Pending Pro unlock failed:', e); }
   }
 
-  function renderKeywords(data, unlocked) {
+  function renderKeywords(data) {
     const kwEl = document.getElementById('keywordContent'); kwEl.innerHTML = '';
-    const overlay = document.getElementById('keywordLockOverlay');
 
     const presentDiv = document.createElement('div'); presentDiv.className='kw-section';
     presentDiv.innerHTML = `<div class="kw-section-title">✓ Keywords found in your CV</div>`;
-    data.keywordsPresent.forEach(k => { const s=document.createElement('span'); s.className='keyword-tag kw-present'; s.textContent='✓ '+k; presentDiv.appendChild(s); });
+    (data.keywordsPresent || []).forEach(k => { const s=document.createElement('span'); s.className='keyword-tag kw-present'; s.textContent='✓ '+k; presentDiv.appendChild(s); });
     kwEl.appendChild(presentDiv);
 
     const missingDiv = document.createElement('div'); missingDiv.className='kw-section'; missingDiv.style.marginTop='16px';
-    missingDiv.innerHTML = `<div class="kw-section-title">✗ Missing keywords${unlocked?'':' (unlock to see all)'}</div>`;
-    const toShow = unlocked ? data.keywordsMissing : data.keywordsMissing.slice(0,3);
-    toShow.forEach(k => { const s=document.createElement('span'); s.className='keyword-tag kw-missing'; s.textContent='✗ '+k; missingDiv.appendChild(s); });
+    missingDiv.innerHTML = `<div class="kw-section-title">✗ Missing keywords</div>`;
+    (data.keywordsMissing || []).forEach(k => { const s=document.createElement('span'); s.className='keyword-tag kw-missing'; s.textContent='✗ '+k; missingDiv.appendChild(s); });
     kwEl.appendChild(missingDiv);
-
-    if (unlocked) {
-      kwEl.style.filter = 'none';
-      overlay.style.display = 'none';
-    } else {
-      kwEl.style.filter = 'blur(4px)';
-      overlay.style.display = 'flex';
-    }
+    kwEl.style.filter = 'none';
   }
 
   // ===== PAYMENT MODAL =====
@@ -2200,6 +2156,11 @@
   function fxEmail() {
     try { return fixAltEmail || localStorage.getItem('fcv_pro_owner_email') || ''; } catch (e) { return fixAltEmail || ''; }
   }
+  // Ties the free diagnosis to the paid cure: "We found 4 issues in your CV. …"
+  function fxIssueLead() {
+    const n = analysisData && Array.isArray(analysisData.issues) ? analysisData.issues.length : 0;
+    return n > 0 ? `We found ${n} issue${n === 1 ? '' : 's'} in your CV. ` : '';
+  }
   function fxIndLabel() { return (industryLabels && industryLabels[selectedIndustry]) || 'finance'; }
 
   function initFixCard() {
@@ -2245,7 +2206,7 @@
     const haveFull = !!(fixData && fixData.mode === 'full');
     if (proUnlocked) {
       intro.textContent = haveFull ? '' :
-        `Your weakest bullets rewritten for ${fxIndLabel()} roles, ranked by how much each issue costs CVs like yours, plus a clean one-page Word version of your CV. Nothing is invented: where a number is missing you'll see a highlighted [placeholder] to fill in.`;
+        `Your weakest bullets rewritten for ${fxIndLabel()} roles, ranked by how much each issue costs CVs like yours, plus a clean one-page Word version of your CV (up to 10 fixes a day). Nothing is invented: where a number is missing you'll see a highlighted [placeholder] to fill in.`;
       if (!haveFull) {
         const b = fxNode('button', 'fix-btn', '✨ Fix my CV');
         b.id = 'fixRunBtn';
@@ -2254,7 +2215,7 @@
       }
     } else {
       intro.textContent = fixData ? '' :
-        'Knowing what is wrong is half the job. See one of your own weak bullets rewritten, free. CV Pro rewrites the rest and gives you a clean one-page Word CV.';
+        fxIssueLead() + 'See one of your own weak bullets rewritten, free. CV Pro rewrites the rest, ranked by real peer data, and gives you a clean one-page Word CV.';
       if (!fixData) {
         const b = fxNode('button', 'fix-btn', 'Show me one free fix');
         b.id = 'fixRunBtn';
@@ -2328,6 +2289,12 @@
         fxStatus('error', data.error === 'invalid_session' ? 'Your sign-in has expired. Please sign in again.' : 'Please sign in to use CV Pro.');
         if (btn) btn.disabled = false;
         openAuthModal();
+        return;
+      }
+      if (res.status === 429 && data.error === 'daily_fix_limit') {
+        fxTrack('fix_limit_reached', { limit: data.limit });
+        fxStatus('error', `You've used today's ${data.limit || 10} CV fixes. Your allowance resets at midnight UK time. Anything you've already generated is saved in this tab.`);
+        if (btn) btn.disabled = false;
         return;
       }
       if (!res.ok || !data.success) {
@@ -2415,7 +2382,7 @@
       const lock = fxNode('div', 'fix-locked');
       lock.appendChild(fxNode('div', 'lock-icon', '🔒'));
       lock.appendChild(fxNode('p', 'lock-label', 'CV Pro rewrites up to 10 bullets and your summary, then builds a clean one-page Word CV'));
-      lock.appendChild(fxNode('p', 'lock-sub', 'Plus your key issues, percentile ranking and keyword analysis. One payment, no subscription.'));
+      lock.appendChild(fxNode('p', 'lock-sub', 'Each rewrite is ranked by real peer data, and the JD match is included. One payment, no subscription.'));
       const b = fxNode('button', 'unlock-mini-btn', 'Unlock CV Pro — £7.99');
       b.onclick = () => { fxTrack('fix_unlock_clicked', { industry: selectedIndustry }); openPaymentModal(); };
       lock.appendChild(b);
@@ -2492,30 +2459,12 @@
     document.getElementById('proBanner').classList.add('visible');
     document.getElementById('resultsTitle').textContent = 'Your Pro CV Report';
 
-    // Unlock keywords, percentile, JD match
-    renderKeywords(analysisData, true);
-    renderPercentile(analysisData, true);
+    // Percentile, issues and keywords are free for everyone; Pro adds the JD match and the Fix.
     const lb = document.getElementById('jdLockBanner'); if (lb) lb.style.display='none';
 
-    // Reveal the issues list — covers the case where it was already rendered
-    // in its locked (count-only) state before Pro status was confirmed
-    // (e.g. async recognition via the email gate's returning-customer check).
-    try {
-      const issuesEl = document.getElementById('issuesList');
-      const issuesLockOverlay = document.getElementById('issuesLockOverlay');
-      if (issuesEl && analysisData && analysisData.issues && issuesEl.children.length === 0) {
-        analysisData.issues.forEach(issue => {
-          const div = document.createElement('div'); div.className='issue-item';
-          div.innerHTML=`<div class="issue-icon ${issue.severity}">${issue.icon}</div><div class="issue-content"><div class="issue-title">${issue.title}</div><div class="issue-desc">${issue.description}</div></div>`;
-          issuesEl.appendChild(div);
-        });
-      }
-      if (issuesLockOverlay) issuesLockOverlay.style.display = 'none';
-    } catch(e) {}
-
     try { renderFixControls(); } catch(e) { console.error('Fix controls refresh failed:', e); }
-    setTimeout(() => document.getElementById('keywordCard').scrollIntoView({behavior:'smooth', block:'start'}), 300);
-    showToast('🎉 Pro unlocked! Your key issues, percentile, keyword analysis and CV fixes are ready.');
+    setTimeout(() => { const fc = document.getElementById('fixCard'); if (fc && fc.style.display !== 'none') fc.scrollIntoView({behavior:'smooth', block:'start'}); }, 300);
+    showToast('🎉 Pro unlocked! Your full CV fix and Word download are ready.');
   }
 
     async function generateRewrite() {
@@ -2888,7 +2837,7 @@ BSc Business Management | University of Manchester | 2015–2018`;
         </div>
         <div class="legal-section">
           <h4>6. Acceptable use</h4>
-          <p>You agree not to use the Service to submit unlawful content, attempt to reverse-engineer the Service, or use it in any way that could damage or impair its operation.</p>
+          <p>You agree not to use the Service to submit unlawful content, attempt to reverse-engineer the Service, or use it in any way that could damage or impair its operation. CV Pro is for your own personal use and includes up to 10 AI CV fixes per day (resetting at midnight UK time). Sharing your account, automated or bulk use, and resale are not permitted.</p>
         </div>
         <div class="legal-section">
           <h4>7. Limitation of liability</h4>
