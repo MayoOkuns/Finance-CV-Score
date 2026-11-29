@@ -34,6 +34,18 @@
   .logo { font-family:'Instrument Serif',serif; font-size:22px; color:var(--ink); letter-spacing:-0.3px; }
   .logo span { color:var(--accent); }
   .nav-tag { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; background:var(--accent-light); color:var(--accent); padding:4px 10px; border-radius:20px; }
+  .nav-signin { font-family:'Inter',sans-serif; font-size:13px; font-weight:600; color:var(--accent); background:var(--accent-light); border:none; padding:7px 14px; border-radius:20px; cursor:pointer; transition:opacity .15s; }
+  .nav-signin:hover { opacity:.8; }
+  .nav-account { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--ink-mid); }
+  #navAccountLabel { max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  body.signed-in-pro #navProBadge { display:none !important; }
+  .nav-signout { background:none; border:none; font-family:'Inter',sans-serif; font-size:12px; color:var(--ink-light); text-decoration:underline; cursor:pointer; padding:0; }
+  .auth-tabs-mini { display:flex; gap:6px; background:var(--surface); border-radius:10px; padding:4px; margin-bottom:16px; }
+  .auth-tabs-mini button { flex:1; font-family:'Inter',sans-serif; font-size:13px; font-weight:600; padding:8px; border:none; border-radius:8px; background:none; color:var(--ink-light); cursor:pointer; }
+  .auth-tabs-mini button.active { background:var(--white); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .auth-msg { border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5; margin-bottom:14px; display:none; }
+  .auth-msg.err { background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; }
+  .auth-msg.info { background:#EFF6FF; border:1px solid #BFDBFE; color:#1E40AF; }
   .nav-pro-badge { font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; background:linear-gradient(135deg,#B45309,#D97706); color:white; padding:4px 12px; border-radius:20px; display:none; }
 
   /* HERO */
@@ -250,7 +262,11 @@
   .toast.show { transform:translateX(-50%) translateY(0); }
 
 
-    nav { padding:14px 20px; }
+    nav { padding:12px 16px; flex-wrap:wrap; row-gap:8px; }
+    nav > div { flex:1 1 100%; gap:6px 14px !important; flex-wrap:wrap; justify-content:flex-start; }
+    nav > div > a { font-size:13px !important; }
+    .nav-tag { display:none; }
+    #navAccountLabel { max-width:200px; }
     .hero { padding:48px 20px 32px; }
     .upload-section,.results-section { padding-left:20px; padding-right:20px; }
     .score-grid { grid-template-columns:1fr; text-align:center; }
@@ -381,6 +397,8 @@
     <a href="/vault.html" style="font-size:14px;font-weight:500;color:var(--ink-mid);text-decoration:none;transition:color .15s" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--ink-mid)'">Interview Vault</a>
     <a href="/firms/" style="font-size:14px;font-weight:500;color:var(--ink-mid);text-decoration:none;transition:color .15s" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--ink-mid)'">Firm Guides</a>
     <a href="/quiz.html" style="font-size:14px;font-weight:500;color:var(--ink-mid);text-decoration:none;transition:color .15s" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--ink-mid)'">Daily Quiz</a>
+    <button class="nav-signin" id="navSignIn" onclick="openAuthModal()">Sign in</button>
+    <span class="nav-account" id="navAccount" style="display:none"><span id="navAccountLabel"></span><button class="nav-signout" onclick="signOutUser()">Sign out</button></span>
     <span class="nav-tag" id="navTag">Free Interview Probability Score</span>
     <span class="nav-pro-badge" id="navProBadge">⭐ Pro Unlocked</span>
   </div>
@@ -396,6 +414,7 @@
 
 <!-- UPLOAD -->
 <section class="upload-section" id="uploadSection">
+  <div id="analysisError" role="alert" style="display:none;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:10px;padding:12px 16px;margin:0 auto 16px;max-width:720px;font-size:14px;line-height:1.5"></div>
   <div class="upload-card" id="uploadCard">
     <div class="upload-icon">
       <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
@@ -644,6 +663,31 @@
   </div>
 
 </section>
+
+<!-- ===== SIGN-IN MODAL (same accounts as the Interview Vault; unlocks CV Pro on any device) ===== -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <div class="modal-header-left">
+        <h3 id="authTitle">Sign in</h3>
+        <p>Bought CV Pro? Sign in with the email you used at checkout to unlock it on any device.</p>
+      </div>
+      <button class="modal-close" onclick="closeAuthModal()" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="auth-tabs-mini">
+        <button id="authTabSignin" class="active" onclick="switchAuthMode('signin')">Sign in</button>
+        <button id="authTabSignup" onclick="switchAuthMode('signup')">Create account</button>
+      </div>
+      <div class="auth-msg" id="authMsg" role="alert"></div>
+      <div class="modal-input-group"><label for="authEmail">Email</label><input type="email" id="authEmail" placeholder="you@email.com" autocomplete="email"></div>
+      <div class="modal-input-group"><label for="authPassword">Password</label><input type="password" id="authPassword" placeholder="Password" autocomplete="current-password"></div>
+      <div class="modal-input-group" id="authConfirmWrap" style="display:none"><label for="authConfirm">Confirm password</label><input type="password" id="authConfirm" placeholder="Confirm password" autocomplete="new-password"></div>
+      <button class="pay-btn" id="authSubmitBtn" onclick="submitAuth()">Sign in</button>
+      <p class="modal-secure" style="margin-top:12px">One account for CV Pro and the Interview Vault. No new charge.</p>
+    </div>
+  </div>
+</div>
 
 <!-- ===== PAYMENT MODAL ===== -->
 <div class="modal-overlay" id="paymentModal">
@@ -897,6 +941,8 @@
     if (window.va) { try { window.va('event', { name, ...(props||{}) }); } catch(e) {} }
   }
 
+  let analysisIv = null;
+
   function startAnalysis() {
     const ta = document.getElementById('cvTextArea').value.trim();
     jobRole = document.getElementById('jobRoleInput').value.trim();
@@ -917,14 +963,35 @@
     document.getElementById('proofBar').style.display = 'none';
     document.getElementById('loadingState').classList.add('active');
     const steps = ['step1','step2','step3','step4','step5']; let i = 0;
-    const iv = setInterval(() => {
+    clearInterval(analysisIv);
+    const errBox = document.getElementById('analysisError'); if (errBox) errBox.style.display = 'none';
+    analysisIv = setInterval(() => {
       if (i > 0) { document.getElementById(steps[i-1]).classList.remove('active-step'); document.getElementById(steps[i-1]).classList.add('done'); }
       if (i < steps.length) { document.getElementById(steps[i]).classList.add('active-step'); i++; }
-      else clearInterval(iv);
+      else clearInterval(analysisIv);
     }, 2400);
     callClaudeAPI(cvText, selectedIndustry);
     trackEvent('cv_analysed', { industry: selectedIndustry, has_jd: !!jdText });
     if (typeof gtag !== 'undefined') gtag('event', 'cv_analysed', { event_category: 'engagement', event_label: selectedIndustry });
+  }
+
+  // If the AI analysis fails we deliberately do NOT fall back to the old
+  // rule-based "heuristic" score: it measures keyword/section presence, not
+  // quality, so it can show e.g. 94 for a CV the AI scores 74. A confident but
+  // wrong score is worse than an honest retry, and it would also pollute the
+  // stored scores used for percentiles. Nothing is scored or saved on failure.
+  function analysisFailed(message) {
+    clearInterval(analysisIv);
+    ['step1','step2','step3','step4','step5'].forEach(id => {
+      const e = document.getElementById(id); if (e) e.classList.remove('active-step', 'done');
+    });
+    document.getElementById('loadingState').classList.remove('active');
+    document.getElementById('heroSection').style.display = '';
+    document.getElementById('uploadSection').style.display = '';
+    document.getElementById('proofBar').style.display = '';
+    const box = document.getElementById('analysisError');
+    if (box) { box.textContent = message; box.style.display = 'block'; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    trackEvent('analysis_failed');
   }
 
   async function callClaudeAPI(cv, industry) {
@@ -932,35 +999,21 @@
       const res = await fetch('/api/analyse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cvText: cv,
-          industry: industry,
-          jobRole: jobRole,
-          jdText: jdText
-        })
+        body: JSON.stringify({ cvText: cv, industry: industry, jobRole: jobRole, jdText: jdText })
       });
-
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success && data.result) {
-        // Real AI result — show it
         setTimeout(() => showResults(data.result), 400);
       } else if (res.status === 429 && data.capReached) {
-        // Daily free-analysis cap reached — still give a heuristic score, but tell them
-        console.warn('Daily cap reached — using heuristic');
-        setTimeout(() => {
-          showResults(runCVAnalysis(cv, industry));
-          showToast("High demand today — you're seeing our quick-scan score. Full AI analysis resets tomorrow.");
-        }, 400);
+        analysisFailed("We've hit today's free analysis limit. Please try again tomorrow. Your CV has not been scored or saved.");
       } else {
-        // API failed — fall back to heuristic
-        console.warn('API analyse failed, using heuristic:', data.error);
-        setTimeout(() => showResults(runCVAnalysis(cv, industry)), 400);
+        console.warn('API analyse failed:', data.error);
+        analysisFailed("We couldn't analyse your CV just now, so we haven't given you a score (a wrong score is worse than none). Nothing was saved. Please try again in a minute.");
       }
-    } catch(err) {
-      // Network error — fall back to heuristic
-      console.warn('API call failed, using heuristic:', err.message);
-      setTimeout(() => showResults(runCVAnalysis(cv, industry)), 400);
+    } catch (err) {
+      console.warn('API call failed:', err.message);
+      analysisFailed("We couldn't reach the analysis service. Please check your connection and try again. Nothing was saved.");
     }
   }
 
@@ -1799,6 +1852,208 @@
     }, 800);
   }
 
+
+  // ═══════════════════════════════════════════════════════════════════
+  // SIGN IN: CV Pro on any device. Uses the SAME Supabase accounts as the
+  // Interview Vault (the session is shared across the site). CV Pro itself is
+  // still bought without an account; signing in proves you own the purchase
+  // email, and /api/check-cvpro verifies that server-side (token + confirmed
+  // email), so the browser's word is never trusted.
+  // The Supabase library is only downloaded if there is a stored session or
+  // the visitor opens the sign-in box.
+  // ═══════════════════════════════════════════════════════════════════
+  const FCV_SB_URL = 'https://yweyfioiwwrvbawwuttk.supabase.co';
+  const FCV_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3ZXlmaW9pd3dydmJhd3d1dHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMjg0OTksImV4cCI6MjA5NzgwNDQ5OX0.aBfrXzVPpjju0UKpLo02dw-hy7xdiPr0l4If5CsZfbk';
+  const FCV_SB_SRC = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
+  const FCV_SB_SRI = 'sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ';
+
+  let fcvAuth = null, fcvAuthLoading = null, authMode = 'signin', authBusy = false;
+  let accountIsPro = false, lastSyncedToken = '', authToastPending = false;
+
+  function hasStoredSession() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function loadSupabaseLib() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = FCV_SB_SRC; s.integrity = FCV_SB_SRI; s.crossOrigin = 'anonymous';
+      s.onload = () => (window.supabase && window.supabase.createClient) ? resolve() : reject(new Error('Supabase library missing'));
+      s.onerror = () => reject(new Error('Supabase library failed to load'));
+      document.head.appendChild(s);
+    });
+  }
+
+  function getAuthClient() {
+    if (fcvAuth) return Promise.resolve(fcvAuth);
+    if (!fcvAuthLoading) {
+      fcvAuthLoading = (async () => {
+        await loadSupabaseLib();
+        const c = window.supabase.createClient(FCV_SB_URL, FCV_SB_KEY);
+        c.auth.onAuthStateChange((event, session) => onAuthChange(event, session));
+        fcvAuth = c;
+        return c;
+      })().catch(e => { fcvAuthLoading = null; throw e; });
+    }
+    return fcvAuthLoading;
+  }
+
+  // Never call other Supabase methods inside the auth callback itself (can
+  // deadlock), so defer the work.
+  function onAuthChange(event, session) {
+    setTimeout(() => {
+      if (session && session.user) { setAccountUi(session.user.email, accountIsPro); syncAccountPro(session); }
+      else { accountIsPro = false; lastSyncedToken = ''; setAccountUi(null, false); }
+    }, 0);
+  }
+
+  function setAccountUi(email, pro) {
+    const si = document.getElementById('navSignIn'), acc = document.getElementById('navAccount');
+    if (!si || !acc) return;
+    if (!email) { si.style.display = ''; acc.style.display = 'none'; document.body.classList.remove('signed-in-pro'); return; }
+    si.style.display = 'none'; acc.style.display = 'flex';
+    document.body.classList.toggle('signed-in-pro', !!pro);
+    const lbl = document.getElementById('navAccountLabel');
+    lbl.textContent = (pro ? '⭐ CV Pro · ' : '') + email;
+    lbl.title = email;
+  }
+
+  async function syncAccountPro(session) {
+    if (!session || session.access_token === lastSyncedToken) return;
+    lastSyncedToken = session.access_token;
+    try {
+      const res = await fetch('/api/check-cvpro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: '{}'
+      });
+      if (!res.ok) { lastSyncedToken = ''; return; } // allow a later event to retry
+      const out = await res.json();
+      const announce = authToastPending; authToastPending = false;
+      if (out && out.verified && out.purchased) {
+        accountIsPro = true;
+        setAccountUi(out.email, true);
+        try { localStorage.setItem('fcv_pro_owner_email', out.email); localStorage.setItem('fcv_gate_passed', '1'); } catch (e) {}
+        // A result already on screen is upgraded in place; otherwise the next
+        // scan goes straight to the full Pro report.
+        const resultsOn = document.getElementById('resultsSection').classList.contains('active');
+        if (analysisData && resultsOn && !proUnlocked) { try { unlockGatedContent(); } catch (e) { console.error(e); } }
+        if (announce) showToast('⭐ Signed in. CV Pro is unlocked.');
+      } else if (out && out.verified) {
+        accountIsPro = false;
+        setAccountUi(out.email, false);
+        if (announce) showToast('Signed in as ' + out.email + '. No CV Pro purchase found for this email.');
+      }
+    } catch (e) {
+      lastSyncedToken = '';
+      console.warn('CV Pro account sync failed (non-fatal):', e);
+    }
+  }
+
+  // Auth header for API calls that need to prove who is asking (empty if signed out).
+  async function fxAuthHeaders() {
+    if (!fcvAuth && !hasStoredSession()) return {};
+    try {
+      const c = await getAuthClient();
+      const { data } = await c.auth.getSession();
+      return data && data.session ? { Authorization: 'Bearer ' + data.session.access_token } : {};
+    } catch (e) { return {}; }
+  }
+
+  function openAuthModal() {
+    showAuthMsg('', '');
+    document.getElementById('authModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    trackEvent('signin_modal_opened');
+    setTimeout(() => { const i = document.getElementById('authEmail'); if (i) i.focus(); }, 60);
+  }
+  function closeAuthModal() {
+    document.getElementById('authModal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  document.getElementById('authModal').addEventListener('click', function (e) { if (e.target === this) closeAuthModal(); });
+  ['authEmail', 'authPassword', 'authConfirm'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
+  });
+
+  function showAuthMsg(kind, text) {
+    const m = document.getElementById('authMsg');
+    m.className = 'auth-msg' + (kind ? ' ' + kind : '');
+    m.textContent = text;
+    m.style.display = text ? 'block' : 'none';
+  }
+
+  function switchAuthMode(mode) {
+    authMode = mode;
+    document.getElementById('authTabSignin').classList.toggle('active', mode === 'signin');
+    document.getElementById('authTabSignup').classList.toggle('active', mode === 'signup');
+    document.getElementById('authConfirmWrap').style.display = mode === 'signup' ? 'block' : 'none';
+    document.getElementById('authSubmitBtn').textContent = mode === 'signin' ? 'Sign in' : 'Create account';
+    document.getElementById('authTitle').textContent = mode === 'signin' ? 'Sign in' : 'Create your account';
+    document.getElementById('authPassword').autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+    showAuthMsg('', '');
+  }
+
+  async function submitAuth() {
+    if (authBusy) return;
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    if (!email || !email.includes('@') || !password) { showAuthMsg('err', 'Please enter your email and password.'); return; }
+    if (password.length < 6) { showAuthMsg('err', 'Password must be at least 6 characters.'); return; }
+    if (authMode === 'signup' && password !== document.getElementById('authConfirm').value) { showAuthMsg('err', 'Passwords do not match.'); return; }
+
+    authBusy = true;
+    const btn = document.getElementById('authSubmitBtn');
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = authMode === 'signin' ? 'Signing in…' : 'Creating account…';
+    showAuthMsg('', '');
+    try {
+      const c = await getAuthClient();
+      let r = authMode === 'signin'
+        ? await c.auth.signInWithPassword({ email, password })
+        : await c.auth.signUp({ email, password });
+      if (r.error) throw r.error;
+      let session = r.data && r.data.session;
+      if (!session && authMode === 'signup') {
+        // Works when Supabase email confirmation is OFF; otherwise they must confirm first.
+        const si = await c.auth.signInWithPassword({ email, password });
+        session = si.data && si.data.session;
+        if (!session) {
+          switchAuthMode('signin');
+          showAuthMsg('info', 'Account created. Check your email to confirm it, then sign in here.');
+          return;
+        }
+      }
+      authToastPending = true;
+      closeAuthModal();
+      trackEvent('signed_in', { mode: authMode });
+      if (typeof gtag !== 'undefined') { try { gtag('event', 'login', { event_category: 'engagement', event_label: authMode }); } catch (e) {} }
+    } catch (e) {
+      showAuthMsg('err', (e && e.message) || 'Sign in failed. Please try again.');
+    } finally {
+      authBusy = false;
+      btn.disabled = false;
+      btn.textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
+    }
+  }
+
+  async function signOutUser() {
+    try { const c = await getAuthClient(); await c.auth.signOut(); } catch (e) { console.warn('Sign out error:', e); }
+    // This browser stops being recognised as a CV Pro owner until they sign in again.
+    try { localStorage.removeItem('fcv_pro_owner_email'); } catch (e) {}
+    accountIsPro = false; lastSyncedToken = '';
+    location.reload();
+  }
+
+  // Restore a previous session (so Pro is recognised automatically on return).
+  if (hasStoredSession()) { getAuthClient().catch(e => console.warn('Auth init failed (non-fatal):', e.message)); }
+
   // ───────── Word CV template (fixed layout; input is the structured CV from /api/fix-cv) ─────────
   // Fixed, ATS-safe finance CV template. Input is the STRUCTURED cv object
   // returned by /api/fix-cv — layout is decided here, never by the model.
@@ -1963,9 +2218,26 @@
     ['fixActions', 'fixStatus', 'fixResults'].forEach(id => { const e = fxEl(id); if (e) e.innerHTML = ''; });
   }
 
+  // A paid fix costs real money to generate, so keep the result for this tab:
+  // a refresh or re-render shows it again instead of running (and paying for) a
+  // second generation. Keyed to the exact CV text; cleared when the tab closes.
+  function fxCacheKey() {
+    let h = 5381; const t = String(cvText) + '|' + selectedIndustry;
+    for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+    return 'fcv_fix_' + h;
+  }
+  function fxCacheSave(data) { try { sessionStorage.setItem(fxCacheKey(), JSON.stringify(data)); } catch (e) {} }
+  function fxCacheLoad() {
+    try { const raw = sessionStorage.getItem(fxCacheKey()); const d = raw && JSON.parse(raw); return d && d.mode === 'full' ? d : null; } catch (e) { return null; }
+  }
+
   function renderFixControls() {
     const card = fxEl('fixCard');
     if (!card || card.style.display === 'none') return;
+    if (proUnlocked && !fixData) {
+      const cached = fxCacheLoad();
+      if (cached) { fixData = cached; renderFix(cached); }
+    }
     const intro = fxEl('fixIntro'), actions = fxEl('fixActions');
     actions.innerHTML = '';
     // A free sample shown before purchase must lose its upsell once they have Pro.
@@ -2037,9 +2309,12 @@
       ? 'Rewriting your weakest bullets and building your CV. This takes about a minute.'
       : 'Rewriting one of your weakest bullets. This takes about 20 seconds.');
     try {
+      // Signed-in users prove who they are with their session token (verified
+      // server-side), so access follows the account and not a typed email.
+      const authHeaders = await fxAuthHeaders();
       const res = await fetch('/api/fix-cv', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders),
         body: JSON.stringify({
           cvText, industry: selectedIndustry, jobRole, jdText, mode,
           email: fxEmail(),
@@ -2049,12 +2324,19 @@
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 402) { fxNeedEmailForm(); if (btn) btn.disabled = false; return; }
+      if (res.status === 401) {
+        fxStatus('error', data.error === 'invalid_session' ? 'Your sign-in has expired. Please sign in again.' : 'Please sign in to use CV Pro.');
+        if (btn) btn.disabled = false;
+        openAuthModal();
+        return;
+      }
       if (!res.ok || !data.success) {
         fxStatus('error', (data && data.error) || 'Something went wrong. Please try again.');
         if (btn) btn.disabled = false;
         return;
       }
       fixData = data;
+      if (data.mode === 'full') fxCacheSave(data);
       fxStatus('', '');
       renderFix(data);
       renderFixControls();
