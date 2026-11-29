@@ -181,6 +181,30 @@ export function sameBullet(a, b) {
   return k >= 20 && na.slice(0, k) === nb.slice(0, k);
 }
 
+// Verifies a Supabase access token (Authorization: Bearer <jwt>) by asking
+// Supabase Auth who it belongs to, and only accepts CONFIRMED emails. The
+// email returned is therefore the signed-in person's, not whatever a client
+// claims in a request body.
+async function verifiedEmailFromToken(req, supabaseUrl) {
+  const m = String(req.headers?.authorization || '').match(/^Bearer\s+(.+)$/i);
+  if (!m) return { present: false, valid: false };
+  const apikey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_KEY;
+  try {
+    const r = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: { apikey, Authorization: `Bearer ${m[1]}` }
+    });
+    if (!r.ok) return { present: true, valid: false };
+    const u = await r.json();
+    const email = String(u?.email || '').trim().toLowerCase();
+    const confirmed = !!(u?.email_confirmed_at || u?.confirmed_at);
+    if (!email || !confirmed) return { present: true, valid: false };
+    return { present: true, valid: true, email };
+  } catch (e) {
+    console.error('token verification failed:', e.message);
+    return { present: true, valid: false };
+  }
+}
+
 // ───────────────────────── handler ─────────────────────────
 
 export default async function handler(req, res) {
@@ -189,7 +213,7 @@ export default async function handler(req, res) {
   const allowed = ['https://financecareervault.com', 'https://www.financecareervault.com'];
   res.setHeader('Access-Control-Allow-Origin', allowed.includes(origin) ? origin : '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (isRateLimited(ip)) {
@@ -200,7 +224,7 @@ export default async function handler(req, res) {
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   const { cvText, industry, jobRole, jdText, issueTags, missingKeywords } = body || {};
   const mode = body?.mode === 'full' ? 'full' : 'sample';
-  const email = String(body?.email || '').trim().toLowerCase();
+  let email = String(body?.email || '').trim().toLowerCase();
 
   if (!cvText || typeof cvText !== 'string' || cvText.length < 50) {
     return res.status(400).json({ error: 'CV text is required' });
@@ -213,6 +237,21 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'API not configured' });
   }
   const sbHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
+
+  // ── Identity. A signed-in token is verified server-side and its CONFIRMED
+  // email wins over anything in the body. Set FIX_REQUIRE_SIGNIN=1 in Vercel
+  // to make the full fix require sign-in (closes the "type a buyer's email"
+  // gap); left off by default so a customer who has only just paid, and has
+  // not signed in yet, isn't locked out.
+  let verified = false;
+  const who = await verifiedEmailFromToken(req, supabaseUrl);
+  if (who.present) {
+    if (!who.valid) return res.status(401).json({ error: 'invalid_session', message: 'Please sign in again.' });
+    email = who.email; verified = true;
+  }
+  if (mode === 'full' && !verified && process.env.FIX_REQUIRE_SIGNIN === '1') {
+    return res.status(401).json({ error: 'signin_required', message: 'Please sign in to use CV Pro.' });
+  }
 
   // ── Server-side entitlement check (never trust the client's proUnlocked flag)
   let paid = false;
@@ -355,9 +394,8 @@ Include EVERY section, role, degree, activity and bullet. If dates sit on the sa
     [parsed, structRaw] = await Promise.all(jobs);
   } catch (err) {
     console.error('fix-cv model error:', err.message);
-    // TEMPORARY diagnostic (visible in the browser Network tab, like /api/analyse
-    // had). Remove once the feature is confirmed working.
-    return res.status(500).json({ error: 'Fix temporarily unavailable. Please try again.', debug: { message: String(err.message).slice(0, 300) } });
+    // Details stay in the server logs (Vercel → Logs), not in the response.
+    return res.status(500).json({ error: 'Fix temporarily unavailable. Please try again.' });
   }
 
   // ── Validate: drop anything that isn't grounded in the real CV
@@ -386,7 +424,7 @@ Include EVERY section, role, degree, activity and bullet. If dates sit on the sa
   }
   attachPeerStats(fixes, statRows, indKey);
 
-  const out = { success: true, paid, mode, fixes };
+  const out = { success: true, paid, verified, mode, fixes };
 
   if (mode === 'full') {
     // Summary rewrite (same grounding rules)
