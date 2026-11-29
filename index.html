@@ -1725,7 +1725,7 @@
 
     const ord = result.percentile >= 90 ? 'Top 10%' :
                 result.percentile >= 75 ? 'Top 25%' :
-                `${result.percentile}th percentile`;
+                `${result.percentile}${ordSuffix(result.percentile)} percentile`;
     markerLabel.textContent = ord;
     document.getElementById('percentileSub').textContent =
       `Your score of ${data.overallScore} places you in an estimated ${result.percentile}${ordSuffix(result.percentile)} percentile for ${label} CVs (modelled average: ${result.mean}). See methodology below.`;
@@ -1735,7 +1735,7 @@
       if (real && real.isReal) {
         marker.style.left = real.percentile + '%';
         markerLabel.textContent = real.percentile >= 90 ? 'Top 10%' :
-          real.percentile >= 75 ? 'Top 25%' : `${real.percentile}th percentile`;
+          real.percentile >= 75 ? 'Top 25%' : `${real.percentile}${ordSuffix(real.percentile)} percentile`;
         document.getElementById('percentileSub').textContent =
           `Your score of ${data.overallScore} places you in the ${real.percentile}${ordSuffix(real.percentile)} percentile of ${real.sampleSize} real ${label} CVs scored on this platform.`;
         // Update the methodology note too — it previously stayed static and
@@ -2402,7 +2402,11 @@
   function fxPeerLine(p) {
     const scope = p.scope === 'industry' ? fxIndLabel() + ' CVs' : 'finance CVs';
     let t = `Seen in ${p.prevalencePct}% of ${scope} we've scanned.`;
-    if (p.delta > 0) t += ` CVs without it average ${p.avgWithout}, versus ${p.avgWith} with it (${p.delta} points higher, ${p.n} scans).`;
+    // Only when the server found a real, supported gap (without-issue scores HIGHER).
+    const c = p.compare;
+    if (c && c.delta > 0 && c.avgWithout > c.avgWith) {
+      t += ` CVs without this issue average ${c.avgWithout}, versus ${c.avgWith} for CVs that have it (${c.delta} points higher, ${p.n} scans).`;
+    }
     return t;
   }
 
