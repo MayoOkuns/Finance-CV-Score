@@ -160,7 +160,8 @@ Rules:
       },
       body: JSON.stringify({
         model: 'claude-sonnet-5',
-        max_tokens: 4096,
+        // Thinking tokens count against this; 4096 could cut the JSON off mid-way.
+        max_tokens: 8000,
         // NOTE: do NOT send `temperature` — claude-sonnet-5 rejects it with
         // "`temperature` is deprecated for this model" (HTTP 400), which made
         // every scan fall back to the heuristic scorer.
@@ -195,11 +196,16 @@ Rules:
       // instead of guessing blind.
       console.error('JSON extraction failed. Content block types:',
         Array.isArray(data.content) ? data.content.map(b => b.type) : typeof data.content);
-      console.error('Raw text (first 500 chars):', raw.slice(0, 500));
+      console.error('Raw text (first 500 chars):', raw.slice(0, 500), '| stop_reason:', data.stop_reason);
       return res.status(500).json({ error: 'Invalid AI response format' });
     }
 
-    const result = JSON.parse(jsonMatch[0]);
+    let result;
+    try { result = JSON.parse(jsonMatch[0]); }
+    catch (pe) {
+      console.error('JSON parse failed:', pe.message, '| stop_reason:', data.stop_reason, '| output_tokens:', data.usage && data.usage.output_tokens);
+      return res.status(500).json({ error: 'Invalid AI response format' });
+    }
     result.industry = industry;
 
     // Diagnostic: confirms issueTags is actually present in the AI's response,
@@ -209,8 +215,7 @@ Rules:
     return res.status(200).json({ success: true, result });
 
   } catch (err) {
-    console.error('Analysis error:', err);
-    console.error('Analysis error:', err.message);
+    console.error('Analysis error:', err && err.message, err && err.cause ? '| cause: ' + (err.cause.code || err.cause.message) : '');
     return res.status(500).json({ error: 'Analysis temporarily unavailable. Please try again.' });
   }
 }
