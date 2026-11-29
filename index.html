@@ -521,6 +521,7 @@
         <h3 id="scoreTitle">Analysing…</h3>
         <p class="score-verdict" id="scoreVerdict"></p>
         <div class="score-pills" id="scorePills"></div>
+        <p id="scoreFinePrint" style="font-size:11px;color:var(--ink-light);line-height:1.5;margin:10px 0 0">Scores are AI-generated and can vary by a few points between runs.</p>
       </div>
     </div>
   </div>
@@ -817,6 +818,7 @@
       if (analysisData) {
         // Show their results (if not already visible) then unlock Pro
         showToast('🎉 Payment successful — unlocking your full analysis…');
+        skipScoreStore = true; scanSource = 'saved';   // already counted when first scored
         showResults(analysisData);
         setTimeout(() => unlockPro(), 300);
       } else {
@@ -978,8 +980,72 @@
     trackEvent('analysis_failed');
   }
 
+  // ── SCORE CONSISTENCY ────────────────────────────────────────────────
+  // The AI model is not fully deterministic (claude-sonnet-5 does not accept a
+  // temperature setting), so two runs on the same CV can differ by a few points.
+  // To keep a person's score stable we remember the full result for an exact CV
+  // + industry + role (+ job description) in THEIR OWN browser, never on our
+  // servers (the Privacy Policy says CV text is not stored server-side):
+  //   • same CV again          → the saved report, no AI call, no new stats row
+  //   • same CV + a job desc.  → a fresh AI call for the JD match, but the score,
+  //                              verdict, breakdown and issue tags are pinned to
+  //                              the first result so the headline number can't move
+  // Bump SCAN_CACHE_VERSION whenever the scoring prompt changes.
+  const SCAN_CACHE_VERSION = 'v1', SCAN_CACHE_MAX = 5, SCAN_CACHE_DAYS = 30, SCAN_PREFIX = 'fcv_scan_';
+  const SCAN_PIN_FIELDS = ['overallScore', 'scoreTitle', 'scoreVerdict', 'pills', 'pillColors', 'breakdown', 'issueTags'];
+  let skipScoreStore = false;   // true when this report is not a brand-new scoring of this CV
+  let scanSource = 'fresh';     // 'fresh' | 'saved'
+
+  function scanNorm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  async function scanHash(str) {
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    } catch (e) {   // very old browser / insecure context: simple non-crypto fallback
+      let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+      return 'x' + (h >>> 0).toString(16) + '_' + str.length;
+    }
+  }
+  async function scanKeys(cv, industry) {
+    const base = await scanHash([SCAN_CACHE_VERSION, industry, scanNorm(jobRole), scanNorm(cv)].join('|'));
+    const jd = scanNorm(jdText);
+    return { key: SCAN_PREFIX + base, sub: jd.length > 50 ? await scanHash(jd) : 'nojd' };
+  }
+  function scanGet(key) {
+    try {
+      const raw = localStorage.getItem(key); if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || !o.results || typeof o.t !== 'number' || Date.now() - o.t > SCAN_CACHE_DAYS * 864e5) { localStorage.removeItem(key); return null; }
+      return o;
+    } catch (e) { return null; }
+  }
+  function scanSet(key, entry) {
+    try {
+      entry.t = Date.now();
+      localStorage.setItem(key, JSON.stringify(entry));
+      const all = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(SCAN_PREFIX) === 0) all.push(k); }
+      if (all.length > SCAN_CACHE_MAX) {
+        all.map(k => { let t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} return { k, t }; })
+           .sort((a, b) => a.t - b.t).slice(0, all.length - SCAN_CACHE_MAX).forEach(x => localStorage.removeItem(x.k));
+      }
+    } catch (e) { /* storage full or blocked: consistency is a nicety, never a blocker */ }
+  }
+  function scanClearAll() {
+    try { Object.keys(localStorage).filter(k => k.indexOf(SCAN_PREFIX) === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  }
+
   async function callClaudeAPI(cv, industry) {
     try {
+      const keys = await scanKeys(cv, industry);
+      const entry = scanGet(keys.key);
+      if (entry && entry.results[keys.sub]) {          // exact same CV (and JD) scored before
+        skipScoreStore = true; scanSource = 'saved';
+        trackEvent('scan_saved_result_used', { industry: industry });
+        setTimeout(() => showResults(entry.results[keys.sub]), 1200);
+        return;
+      }
+
       const res = await fetch('/api/analyse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -988,7 +1054,17 @@
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success && data.result) {
-        setTimeout(() => showResults(data.result), 400);
+        const result = data.result;
+        const hadAnchor = !!(entry && entry.anchor);
+        if (hadAnchor) {                                // same CV, new JD: keep the headline score
+          SCAN_PIN_FIELDS.forEach(f => { if (f in entry.anchor) result[f] = entry.anchor[f]; });
+        }
+        skipScoreStore = hadAnchor; scanSource = 'fresh';
+        const e = hadAnchor ? entry : { anchor: {}, results: {} };
+        if (!hadAnchor) SCAN_PIN_FIELDS.forEach(f => { if (f in result) e.anchor[f] = result[f]; });
+        e.results[keys.sub] = result;
+        scanSet(keys.key, e);
+        setTimeout(() => showResults(result), 400);
       } else if (res.status === 429 && data.capReached) {
         analysisFailed("We've hit today's free analysis limit. Please try again tomorrow. Your CV has not been scored or saved.");
       } else {
@@ -1706,8 +1782,13 @@
 
     // Store score anonymously in Supabase for real percentile data,
     // plus standardized issue tags for aggregate "common CV problems" stats
+    // (Skipped for a saved/pinned re-scan of a CV already counted, so repeat scans
+    // of the same CV don't inflate the percentile data.)
     try {
-      storeCVScore(data.overallScore, data.industry || selectedIndustry, data.issueTags);
+      if (!skipScoreStore) storeCVScore(data.overallScore, data.industry || selectedIndustry, data.issueTags);
+      skipScoreStore = false;
+      const fp = document.getElementById('scoreFinePrint');
+      if (fp) fp.textContent = (scanSource === 'saved' ? 'Showing your saved score for this exact CV. ' : '') + 'Scores are AI-generated and can vary by a few points between runs.';
     } catch(e) { console.error('storeCVScore failed:', e); }
 
     // Pills — always visible
@@ -2003,6 +2084,7 @@
     try { const c = await getAuthClient(); await c.auth.signOut(); } catch (e) { console.warn('Sign out error:', e); }
     // This browser stops being recognised as a CV Pro owner until they sign in again.
     try { localStorage.removeItem('fcv_pro_owner_email'); } catch (e) {}
+    scanClearAll();   // saved reports hold CV-derived text: don't leave them on a shared computer
     accountIsPro = false; lastSyncedToken = '';
     location.reload();
   }
@@ -2788,7 +2870,7 @@ BSc Business Management | University of Manchester | 2015–2018`;
         </div>
         <div class="legal-section">
           <h4>Data retention</h4>
-          <p>Your CV text is sent to our AI provider to generate your analysis and is <strong>not stored on our servers</strong>. We retain your email address and account details for as long as you have an account, and delete them within 30 days of an account-deletion request. Anonymised score and feedback-category data (with no link to you) is retained to power percentile rankings and aggregate statistics.</p>
+          <p>Your CV text is sent to our AI provider to generate your analysis and is <strong>not stored on our servers</strong>. To keep your score consistent when you re-scan an unchanged CV, a copy of your latest results is saved in your own browser on your device only (for up to 30 days; clearing your browser data or signing out removes it). We retain your email address and account details for as long as you have an account, and delete them within 30 days of an account-deletion request. Anonymised score and feedback-category data (with no link to you) is retained to power percentile rankings and aggregate statistics.</p>
         </div>
         <div class="legal-section">
           <h4>Lawful basis for processing</h4>
@@ -2886,7 +2968,7 @@ BSc Business Management | University of Manchester | 2015–2018`;
       html: `<p class="legal-updated">Last updated: 16 June 2026</p>
         <div class="legal-section">
           <h4>AI-generated content</h4>
-          <p>Scores, issue summaries, keyword analyses, percentile estimates, and rewritten CV content are generated using automated tools and/or AI models. They are provided "as is" and may contain errors, omissions, or inaccuracies.</p>
+          <p>Scores, issue summaries, keyword analyses, percentile estimates, and rewritten CV content are generated using automated tools and/or AI models. They are provided "as is" and may contain errors, omissions, or inaccuracies. AI models are not fully deterministic, so a score for the same CV can vary by a few points between runs.</p>
         </div>
         <div class="legal-section">
           <h4>Percentile &amp; benchmark estimates</h4>
