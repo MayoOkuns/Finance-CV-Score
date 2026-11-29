@@ -104,6 +104,37 @@
   .rm-orow .rm-meter { height:6px; }
   .rm-orow .rm-meter > span { background:#9CA3AF; }
   .rm-orow b { font-family:'JetBrains Mono',monospace; font-weight:600; text-align:right; }
+  /* Role Match loading screen */
+  .rm-load { display:none; text-align:center; padding:44px 24px 64px; max-width:560px; margin:0 auto; }
+  .rm-load.active { display:block; }
+  .rm-load h2 { font-family:'Instrument Serif',serif; font-size:30px; line-height:1.2; font-weight:400; letter-spacing:-.4px; margin-bottom:10px; }
+  .rm-load-sub { font-size:14px; color:var(--ink-mid); line-height:1.5; margin-bottom:22px; }
+  .rm-load-sub strong { color:var(--ink); }
+  .rm-chart { background:var(--white); border:1px solid var(--border); border-radius:16px; padding:14px 14px 8px; margin-bottom:14px; }
+  .rm-chart svg { display:block; width:100%; height:auto; }
+  .rm-grid line { stroke:var(--border); stroke-width:1; }
+  .rm-candle { transform-box:fill-box; transform-origin:center bottom; animation:rmCandle 1.9s ease-in-out infinite; animation-delay:calc(var(--i) * .13s); }
+  .rm-candle.up { fill:var(--good); stroke:var(--good); }
+  .rm-candle.dn { fill:var(--danger); stroke:var(--danger); }
+  .rm-trend { fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:420; stroke-dashoffset:420; animation:rmDraw 3.6s ease-in-out infinite; }
+  @keyframes rmCandle { 0%,100% { transform:scaleY(.45); } 50% { transform:scaleY(1); } }
+  @keyframes rmDraw { 0% { stroke-dashoffset:420; opacity:1; } 72% { stroke-dashoffset:0; opacity:1; } 100% { stroke-dashoffset:0; opacity:0; } }
+  .rm-ticker { overflow:hidden; border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:9px 0; margin-bottom:20px; -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); }
+  .rm-ticker-track { display:flex; width:max-content; animation:rmScroll 38s linear infinite; }
+  .rm-ticker-track span { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ink-mid); white-space:nowrap; padding:0 18px; }
+  .rm-ticker-track b { color:var(--good); margin-right:6px; font-weight:700; }
+  @keyframes rmScroll { to { transform:translateX(-50%); } }
+  .rm-prog { height:8px; background:var(--border); border-radius:99px; overflow:hidden; margin:0 auto 18px; }
+  .rm-prog > span { display:block; height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,var(--accent),#60A5FA,var(--accent)); background-size:200% 100%; animation:rmShimmer 1.6s linear infinite; transition:width .4s linear; }
+  .rm-prog.waiting > span { animation:rmShimmer 1.6s linear infinite, rmPulse 1.4s ease-in-out infinite; }
+  @keyframes rmShimmer { to { background-position:-200% 0; } }
+  @keyframes rmPulse { 50% { opacity:.55; } }
+  .rm-load .loading-steps { max-width:360px; }
+  .rm-wait { font-size:13px; color:var(--warn); margin-top:16px; min-height:18px; }
+  @media (prefers-reduced-motion: reduce) {
+    .rm-candle, .rm-ticker-track, .rm-prog > span, .rm-prog.waiting > span { animation:none; }
+    .rm-trend { animation:none; stroke-dashoffset:0; }
+  }
   .rm-note { font-size:12px; color:var(--ink-light); line-height:1.55; margin:6px 2px 18px; }
   @media (max-width:560px) { .rm-card, .rm-card.rm-top { padding:22px 20px; } .rm-top h3 { font-size:25px; } .rm-orow { grid-template-columns:1fr 64px 30px; } }
   .file-chosen { display:none; align-items:center; gap:10px; background:var(--accent-light); border:1.5px solid #BFCFFF; border-radius:10px; padding:12px 16px; margin-top:16px; font-size:14px; font-weight:500; color:var(--accent); }
@@ -535,6 +566,29 @@
   <p class="rm-note" id="rmSaved" style="display:none"></p>
   <p class="rm-note">Role Match is AI-generated guidance based only on the text of your CV. "Match strength" shows how closely your CV's evidence lines up with what is typically looked for at entry level in each job title. It is not your CV score, a prediction of any hiring outcome, or career advice, and it does not reflect any firm's view.</p>
   <p class="rm-note">Preparing for interviews in your best-fit role? Browse <a href="/vault.html" style="color:var(--accent)">crowdsourced interview questions submitted by candidates</a> in the Interview Vault.</p>
+</section>
+
+<!-- ROLE MATCH LOADING -->
+<section class="rm-load" id="rmLoading" aria-live="polite">
+  <h2>Matching your CV to 40+ finance roles</h2>
+  <p class="rm-load-sub">This usually takes <strong>about 45 seconds</strong>. Please keep this tab open. Your CV isn't stored on our servers.</p>
+  <div class="rm-chart" aria-hidden="true">
+    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid meet">
+      <g class="rm-grid"><line x1="0" y1="20" x2="320" y2="20"/><line x1="0" y1="50" x2="320" y2="50"/><line x1="0" y1="80" x2="320" y2="80"/><line x1="0" y1="110" x2="320" y2="110"/></g>
+      <g id="rmCandles"></g>
+      <polyline class="rm-trend" points="8,98 36,90 64,94 92,76 120,82 148,62 176,68 204,48 232,54 260,34 288,40 312,22"/>
+    </svg>
+  </div>
+  <div class="rm-ticker" aria-hidden="true"><div class="rm-ticker-track" id="rmTicker"></div></div>
+  <div class="rm-prog" id="rmProg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Matching progress (estimated)"><span id="rmProgFill"></span></div>
+  <div class="loading-steps" id="rmSteps">
+    <div class="loading-step"><span class="step-dot"></span>Reading your CV</div>
+    <div class="loading-step"><span class="step-dot"></span>Pulling out your skills, tools and qualifications</div>
+    <div class="loading-step"><span class="step-dot"></span>Comparing against 40+ finance job titles</div>
+    <div class="loading-step"><span class="step-dot"></span>Weighing the evidence for each role</div>
+    <div class="loading-step"><span class="step-dot"></span>Ranking your best fits</div>
+  </div>
+  <p class="rm-wait" id="rmWait"></p>
 </section>
 
 <!-- LOADING -->
@@ -1069,6 +1123,7 @@
       ? "Breaking into finance is hard, and it isn't always obvious which area suits you. Paste your CV to see how its evidence lines up with 40+ specific entry-level finance job titles, from M&A analyst to equity research to risk. Free, no signup."
       : heroOrig.p;
     document.getElementById('heroStat').textContent = match ? 'Matched across 40+ specific finance roles' : heroOrig.stat;
+    const hint = document.getElementById('rmStatus'); if (hint) hint.textContent = match ? 'Takes about 45 seconds. Please keep this tab open while it runs.' : '';
     const eb = document.getElementById('analysisError'); if (eb) eb.style.display = 'none';
     trackEvent('mode_selected', { mode: m });
   }
@@ -1092,14 +1147,64 @@
     } catch (e) {}
   }
 
-  function rmStatus(text) { const e = document.getElementById('rmStatus'); if (e) e.textContent = text || ''; }
+  // ── Loading screen (shown only while we wait for the AI) ────────────
+  // The progress bar is a TIME ESTIMATE, not real progress: it climbs towards ~94% over
+  // RM_EST seconds and then holds (it never claims 100% until results arrive).
+  const RM_EST = 45;
+  const RM_STEP_AT = [0, 0.1, 0.3, 0.55, 0.8];        // fraction of RM_EST at which each step starts
+  const RM_TICKER = ['M&A Analyst', 'Global Equity Analyst', 'Performance Analyst', 'ECM Analyst', 'Credit Risk Analyst', 'FP&A Analyst',
+    'Equity Research Associate', 'Portfolio Analyst', 'Private Equity Analyst', 'Actuarial Analyst', 'Treasury Analyst', 'Markets Sales Analyst', 'Compliance Analyst', 'Data Analyst (Fintech)'];
+  let rmT0 = 0;
+
+  function rmBuildLoading() {
+    const c = document.getElementById('rmCandles');
+    if (c && !c.firstChild) {
+      const NS = 'http://www.w3.org/2000/svg', rows = [[78,100],[70,96],[74,92],[58,84],[62,80],[46,70],[52,72],[36,58],[40,56],[26,46],[30,44],[16,34]];
+      rows.forEach((r, i) => {
+        const x = 14 + i * 26, up = i % 3 !== 1;
+        const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'rm-candle ' + (up ? 'up' : 'dn')); g.style.setProperty('--i', i);
+        const w = document.createElementNS(NS, 'line'); w.setAttribute('x1', x + 5); w.setAttribute('x2', x + 5); w.setAttribute('y1', r[0] - 8); w.setAttribute('y2', r[1] + 6); w.setAttribute('stroke-width', 1.5);
+        const b = document.createElementNS(NS, 'rect'); b.setAttribute('x', x); b.setAttribute('y', r[0]); b.setAttribute('width', 10); b.setAttribute('height', Math.max(8, r[1] - r[0] - 6)); b.setAttribute('rx', 2); b.setAttribute('stroke', 'none');
+        g.appendChild(w); g.appendChild(b); c.appendChild(g);
+      });
+    }
+    const t = document.getElementById('rmTicker');
+    if (t && !t.firstChild) { for (let k = 0; k < 2; k++) RM_TICKER.forEach(n => { const s = document.createElement('span'); const b = document.createElement('b'); b.textContent = '▲'; s.appendChild(b); s.appendChild(document.createTextNode(n)); t.appendChild(s); }); }
+  }
+
+  function rmTick() {
+    const t = (Date.now() - rmT0) / 1000, frac = Math.min(1, t / RM_EST);
+    const pct = Math.min(94, Math.round(94 * frac));
+    const fill = document.getElementById('rmProgFill'), prog = document.getElementById('rmProg');
+    if (fill) fill.style.width = pct + '%';
+    if (prog) { prog.setAttribute('aria-valuenow', String(pct)); prog.classList.toggle('waiting', t > RM_EST); }
+    const steps = document.querySelectorAll('#rmSteps .loading-step');
+    let cur = 0; RM_STEP_AT.forEach((f, i) => { if (t >= f * RM_EST) cur = i; });
+    steps.forEach((el, i) => { el.classList.toggle('done', i < cur); el.classList.toggle('active-step', i === cur); });
+    const w = document.getElementById('rmWait'); if (w) w.textContent = t > RM_EST + 10 ? 'Taking a little longer than usual. Hang tight, your results are on the way.' : '';
+  }
+  function rmLoadingStart() {
+    rmBuildLoading(); rmT0 = Date.now(); rmTick();
+    clearInterval(rmTimer); rmTimer = setInterval(rmTick, 250);
+    document.getElementById('heroSection').style.display = 'none';
+    document.getElementById('uploadSection').style.display = 'none';
+    document.getElementById('proofBar').style.display = 'none';
+    document.getElementById('rmLoading').classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function rmLoadingStop() { clearInterval(rmTimer); const e = document.getElementById('rmLoading'); if (e) e.classList.remove('active'); }
+  function rmShowForm() {
+    document.getElementById('heroSection').style.display = '';
+    document.getElementById('uploadSection').style.display = '';
+    document.getElementById('proofBar').style.display = '';
+  }
   function rmFinishBusy() {
-    rmBusy = false; clearInterval(rmTimer); rmStatus('');
+    rmBusy = false; rmLoadingStop();
     const b = document.getElementById('analyseBtn'); if (b) b.disabled = false;
     document.getElementById('analyseBtnText').textContent = appMode === 'match' ? 'Find my best-fit role' : 'Analyse my CV';
   }
   function rmFail(message) {
-    rmFinishBusy();
+    rmFinishBusy(); rmShowForm();
     const box = document.getElementById('analysisError');
     if (box) { box.textContent = message; box.style.display = 'block'; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     trackEvent('rolematch_failed');
@@ -1115,21 +1220,19 @@
     rmBusy = true;
     const btn = document.getElementById('analyseBtn'); btn.disabled = true;
     document.getElementById('analyseBtnText').textContent = 'Matching your CV…';
-    const lines = ['Reading your CV…', 'Comparing it against 40+ finance job titles…', 'Ranking your best fits…'];
-    let li = 0; rmStatus(lines[0]);
-    clearInterval(rmTimer); rmTimer = setInterval(() => { li = Math.min(li + 1, lines.length - 1); rmStatus(lines[li]); }, 5000);
     trackEvent('rolematch_started');
     if (typeof gtag !== 'undefined') gtag('event', 'rolematch_started', { event_category: 'engagement' });
     try {
       const key = await rmKey(cvText);
       const saved = rmGet(key);
       if (saved) { rmFinishBusy(); trackEvent('rolematch_completed', { top: saved.top[0].id, saved: true }); renderRoleMatch(saved, true); return; }
+      rmLoadingStart();      // only after a saved-result miss, so repeat views are instant
       const res = await fetch('/api/role-match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cvText }) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success && data.result && Array.isArray(data.result.top) && data.result.top.length) {
         rmSet(key, data.result);
         rmFinishBusy();
-        trackEvent('rolematch_completed', { top: data.result.top[0].id, saved: false });
+        trackEvent('rolematch_completed', { top: data.result.top[0].id, saved: false, secs: Math.round((Date.now() - rmT0) / 1000) });
         if (typeof gtag !== 'undefined') gtag('event', 'rolematch_completed', { event_category: 'engagement', event_label: data.result.top[0].id });
         renderRoleMatch(data.result, false);
       } else if (res.status === 429 && data.capReached) {
