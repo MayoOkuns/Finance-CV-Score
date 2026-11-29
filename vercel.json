@@ -1,4 +1,15 @@
 {
+  "functions": {
+    "api/analyse.js": {
+      "maxDuration": 120
+    },
+    "api/fix-cv.js": {
+      "maxDuration": 120
+    },
+    "api/role-match.js": {
+      "maxDuration": 120
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

@@ -135,6 +135,22 @@
     .rm-candle, .rm-ticker-track, .rm-prog > span, .rm-prog.waiting > span { animation:none; }
     .rm-trend { animation:none; stroke-dashoffset:0; }
   }
+  .rm-gate { background:var(--white); border:2px solid var(--accent); border-radius:16px; padding:26px 28px; margin-bottom:16px; text-align:center; }
+  .rm-gate h3 { font-family:'Instrument Serif',serif; font-size:22px; font-weight:400; letter-spacing:-.3px; margin-bottom:8px; }
+  .rm-gate p { font-size:14px; color:var(--ink-mid); max-width:440px; margin:0 auto 16px; line-height:1.5; }
+  .rm-gate-row { display:flex; gap:8px; max-width:440px; margin:0 auto 8px; flex-wrap:wrap; justify-content:center; }
+  .rm-gate-row input { flex:1; min-width:200px; padding:12px 14px; border:1.5px solid var(--border); border-radius:10px; font-family:'Inter',sans-serif; font-size:14px; color:var(--ink); outline:none; transition:border-color .2s; }
+  .rm-gate-row input:focus { border-color:var(--accent); }
+  .rm-gate-row button { background:var(--accent); color:#fff; font-size:14px; font-weight:600; padding:12px 22px; border-radius:10px; border:none; cursor:pointer; font-family:'Inter',sans-serif; white-space:nowrap; transition:opacity .15s; }
+  .rm-gate-row button:hover { opacity:.88; }
+  .rm-gate-row button:disabled { opacity:.6; cursor:wait; }
+  .rm-gate p.rm-gate-small { font-size:11px; color:var(--ink-light); margin:8px auto 0; }
+  .rm-card.rm-locked { opacity:.85; }
+  .rm-card.rm-locked .rm-rank::after { content:' \1F512'; }
+  .rm-skel { height:14px; background:var(--border); border-radius:6px; margin-bottom:10px; }
+  .rm-skel.title { height:22px; width:62%; margin-bottom:10px; }
+  .rm-skel.sub { width:34%; height:12px; }
+  .rm-skel.w90 { width:90%; } .rm-skel.w70 { width:70%; }
   .rm-note { font-size:12px; color:var(--ink-light); line-height:1.55; margin:6px 2px 18px; }
   @media (max-width:560px) { .rm-card, .rm-card.rm-top { padding:22px 20px; } .rm-top h3 { font-size:25px; } .rm-orow { grid-template-columns:1fr 64px 30px; } }
   .file-chosen { display:none; align-items:center; gap:10px; background:var(--accent-light); border:1.5px solid #BFCFFF; border-radius:10px; padding:12px 16px; margin-top:16px; font-size:14px; font-weight:500; color:var(--accent); }
@@ -562,6 +578,16 @@
   </div>
   <p class="rm-headline" id="rmHeadline"></p>
   <div id="rmTop"></div>
+  <div class="rm-gate" id="rmGate" style="display:none">
+    <h3 id="rmGateTitle">Unlock the rest of your ranking</h3>
+    <p>Enter your email to see your other best-fit roles, why each one fits, your biggest gap for each, and the full ranking of 40+ roles. Free.</p>
+    <div class="rm-gate-row">
+      <input type="email" id="rmGateEmail" placeholder="your@email.com" autocomplete="email" aria-label="Your email address">
+      <button id="rmGateBtn" onclick="rmSubmitGate()">Unlock my full ranking</button>
+    </div>
+    <p class="rm-gate-small">No spam, ever. Just your results and the occasional useful update. Unsubscribe any time.</p>
+  </div>
+  <div id="rmLocked"></div>
   <div class="rm-card rm-others" id="rmOthersCard"><h4>Also strong fits</h4><div id="rmOthers"></div></div>
   <p class="rm-note" id="rmSaved" style="display:none"></p>
   <p class="rm-note">Role Match is AI-generated guidance based only on the text of your CV. "Match strength" shows how closely your CV's evidence lines up with what is typically looked for at entry level in each job title. It is not your CV score, a prediction of any hiring outcome, or career advice, and it does not reflect any firm's view.</p>
@@ -1117,7 +1143,7 @@
     document.getElementById('heroEyebrow').textContent = match ? 'Free · New' : heroOrig.eyebrow;
     document.getElementById('heroH1').innerHTML = match ? 'Which finance role is your CV <em>best suited to</em>?' : heroOrig.h1;
     document.getElementById('heroP').textContent = match
-      ? "Breaking into finance is hard, and it isn't always obvious which area suits you. Paste your CV to see how its evidence lines up with 40+ specific entry-level finance job titles, from M&A analyst to equity research to risk. Free, no signup."
+      ? "Breaking into finance is hard, and it isn't always obvious which area suits you. Paste your CV to see how its evidence lines up with 40+ specific entry-level finance job titles, from M&A analyst to equity research to risk. Free. Your top match shows straight away; add your email to unlock the rest."
       : heroOrig.p;
     document.getElementById('heroStat').textContent = match ? 'Matched across 40+ specific finance roles' : heroOrig.stat;
     const hint = document.getElementById('rmStatus'); if (hint) hint.textContent = match ? 'Takes about 45 seconds. Please keep this tab open while it runs.' : '';
@@ -1268,17 +1294,39 @@
   function rmEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function rmLine(label, text) { const p = rmEl('p', 'rm-line'); const b = rmEl('strong', null, label + ' '); p.appendChild(b); p.appendChild(document.createTextNode(text)); return p; }
 
-  function renderRoleMatch(r, fromSaved) {
+  // Email gate: the #1 match is free straight away; the rest of the ranking unlocks with an
+  // email. Reuses the CV scorer's capture (/api/waitlist -> Brevo) and its fcv_gate_passed flag,
+  // so anyone who gives their email here is not asked again when they score their CV.
+  let rmGateOK = false, rmCurrent = null;
+  function rmGatePassed() { if (rmGateOK) return true; try { return localStorage.getItem('fcv_gate_passed') === '1'; } catch (e) { return false; } }
+
+  function rmFitBar(fit) { const m = rmEl('div', 'rm-meter'); const sp = document.createElement('span'); sp.style.width = fit + '%'; m.appendChild(sp); return m; }
+
+  function renderRoleMatch(r, fromSaved, keepScroll) {
+    rmCurrent = { r: r, fromSaved: fromSaved };
+    const unlocked = rmGatePassed();
     document.getElementById('rmHeadline').textContent = r.headline || '';
     const top = document.getElementById('rmTop'); top.innerHTML = '';
+    const locked = document.getElementById('rmLocked'); locked.innerHTML = '';
     const seenSectors = {};
     r.top.forEach((t, i) => {
       const fit = Math.max(0, Math.min(100, Number(t.fit) || 0));
+      if (i > 0 && !unlocked) {
+        // Locked placeholder: real match strength as a teaser, but NO title/sector/evidence in the page.
+        const card = rmEl('div', 'rm-card rm-locked'); card.setAttribute('aria-label', 'Locked: role #' + (i + 1));
+        card.appendChild(rmEl('div', 'rm-rank', '#' + (i + 1)));
+        card.appendChild(rmEl('div', 'rm-skel title')); card.appendChild(rmEl('div', 'rm-skel sub'));
+        card.appendChild(rmFitBar(fit));
+        card.appendChild(rmEl('div', 'rm-fit', 'Match strength ' + fit + '/100'));
+        card.appendChild(rmEl('div', 'rm-skel w90')); card.appendChild(rmEl('div', 'rm-skel w70'));
+        locked.appendChild(card);
+        return;
+      }
       const card = rmEl('div', 'rm-card' + (i === 0 ? ' rm-top' : ''));
       card.appendChild(rmEl('div', 'rm-rank', i === 0 ? '#1 · Best fit' : '#' + (i + 1)));
       card.appendChild(rmEl('h3', null, t.title || t.id));
       card.appendChild(rmEl('div', 'rm-sector', (RM_EMOJI[t.sector] || '') + ' ' + (t.sectorLabel || '')));
-      const m = rmEl('div', 'rm-meter'); const sp = document.createElement('span'); sp.style.width = fit + '%'; m.appendChild(sp); card.appendChild(m);
+      card.appendChild(rmFitBar(fit));
       card.appendChild(rmEl('div', 'rm-fit', 'Match strength ' + fit + '/100'));
       if (t.evidence) card.appendChild(rmLine('Why it fits:', t.evidence));
       if (t.gap) card.appendChild(rmLine('Biggest gap:', t.gap));
@@ -1292,23 +1340,54 @@
       top.appendChild(card);
     });
     const oth = document.getElementById('rmOthers'); oth.innerHTML = '';
-    (r.others || []).forEach(o => {
+    if (unlocked) (r.others || []).forEach(o => {
       const fit = Math.max(0, Math.min(100, Number(o.fit) || 0));
       const row = rmEl('div', 'rm-orow');
       const lab = rmEl('span', 'rm-olab'); lab.appendChild(document.createTextNode(o.title || o.id));
       lab.appendChild(rmEl('small', null, (RM_EMOJI[o.sector] || '') + ' ' + (o.sectorLabel || ''))); row.appendChild(lab);
-      const m = rmEl('div', 'rm-meter'); const sp = document.createElement('span'); sp.style.width = fit + '%'; m.appendChild(sp); row.appendChild(m);
+      row.appendChild(rmFitBar(fit));
       row.appendChild(rmEl('b', null, String(fit))); oth.appendChild(row);
     });
-    document.getElementById('rmOthersCard').style.display = (r.others || []).length ? '' : 'none';
+    document.getElementById('rmOthersCard').style.display = (unlocked && (r.others || []).length) ? '' : 'none';
+    const gate = document.getElementById('rmGate');
+    gate.style.display = unlocked ? 'none' : '';
+    if (!unlocked) {
+      const n = Math.max(0, r.top.length - 1);
+      document.getElementById('rmGateTitle').textContent = 'Unlock your other ' + n + ' best-fit roles';
+      if (!keepScroll) { trackEvent('rolematch_gate_shown'); if (typeof gtag !== 'undefined') gtag('event', 'rolematch_gate_shown', { event_category: 'engagement' }); }
+    }
     const sv = document.getElementById('rmSaved');
     sv.style.display = fromSaved ? '' : 'none'; sv.textContent = fromSaved ? 'Showing your saved result for this exact CV.' : '';
     document.getElementById('heroSection').style.display = 'none';
     document.getElementById('uploadSection').style.display = 'none';
     document.getElementById('proofBar').style.display = 'none';
     document.getElementById('roleMatchSection').classList.add('active');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  async function rmSubmitGate() {
+    const inp = document.getElementById('rmGateEmail'), btn = document.getElementById('rmGateBtn');
+    const email = (inp.value || '').trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) { showToast('Please enter a valid email address.'); return; }
+    btn.disabled = true; btn.textContent = 'Unlocking…';
+    try {
+      await fetch('/api/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    } catch (e) { console.warn('Role match gate email error:', e); }   // same fail-open behaviour as the scorer's gate
+    rmGateOK = true;
+    try { localStorage.setItem('fcv_gate_passed', '1'); } catch (e) {}
+    trackEvent('rolematch_gate_passed');
+    if (typeof gtag !== 'undefined') gtag('event', 'rolematch_gate_passed', { event_category: 'engagement' });
+    if (rmCurrent) renderRoleMatch(rmCurrent.r, rmCurrent.fromSaved, true);
+    btn.disabled = false; btn.textContent = 'Unlock my full ranking';
+    const second = document.querySelectorAll('#rmTop .rm-card')[1]; if (second) second.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Recognise a returning CV Pro customer by email (same as the scorer's gate), so they are not asked to pay twice.
+    try {
+      const res = await fetch('/api/check-cvpro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      const out = await res.json();
+      if (out && out.purchased) { try { localStorage.setItem('fcv_pro_owner_email', email); } catch (e) {} }
+    } catch (e) { console.warn('CV Pro status check (non-fatal):', e); }
+  }
+  document.getElementById('rmGateEmail').addEventListener('keydown', e => { if (e.key === 'Enter') rmSubmitGate(); });
 
   function roleMatchRestart() {
     document.getElementById('roleMatchSection').classList.remove('active');
