@@ -73,6 +73,39 @@
   .job-input-wrap input:focus { border-color:var(--accent); }
   .analyse-btn { width:100%; margin-top:20px; background:var(--ink); color:white; font-size:16px; font-weight:600; padding:15px 28px; border-radius:10px; border:none; cursor:pointer; transition:opacity .15s; display:flex; align-items:center; justify-content:center; gap:8px; }
   .analyse-btn:hover { opacity:.85; }
+  .analyse-btn:disabled { opacity:.6; cursor:wait; }
+
+  /* Mode toggle + Role Match */
+  .mode-tabs { display:flex; gap:8px; flex-wrap:wrap; max-width:720px; margin:0 auto 18px; }
+  .mode-tab { flex:1 1 220px; display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 14px; border-radius:10px; border:1.5px solid var(--border); background:var(--white); color:var(--ink-mid); font-size:14px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif; transition:all .15s; }
+  .mode-tab:hover { border-color:var(--accent); color:var(--accent); }
+  .mode-tab.active { border-color:var(--accent); background:var(--accent-light); color:var(--accent); }
+  .mode-new { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; letter-spacing:.04em; background:var(--accent); color:#fff; padding:2px 7px; border-radius:20px; white-space:nowrap; }
+  .rm-status { font-size:13px; color:var(--ink-light); text-align:center; margin-top:10px; min-height:18px; }
+  .rm-headline { font-size:16px; color:var(--ink-mid); margin:-12px 0 22px; line-height:1.5; }
+  .rm-card { background:var(--white); border-radius:16px; padding:24px 28px; margin-bottom:16px; border:1px solid var(--border); }
+  .rm-card.rm-top { border:1.5px solid var(--accent); padding:28px 32px; }
+  .rm-rank { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-light); margin-bottom:6px; }
+  .rm-top .rm-rank { color:var(--accent); }
+  .rm-card h3 { font-family:'Instrument Serif',serif; font-size:23px; line-height:1.2; letter-spacing:-.3px; font-weight:400; margin-bottom:6px; }
+  .rm-top h3 { font-size:28px; }
+  .rm-sector { font-size:13px; color:var(--ink-light); margin-bottom:12px; }
+  .rm-meter { height:8px; background:var(--border); border-radius:99px; overflow:hidden; }
+  .rm-meter > span { display:block; height:100%; background:var(--accent); border-radius:99px; }
+  .rm-fit { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ink-mid); margin:8px 0 14px; }
+  .rm-line { font-size:14px; color:var(--ink-mid); line-height:1.55; margin:0 0 8px; }
+  .rm-line strong { color:var(--ink); }
+  .rm-cta { margin-top:12px; background:var(--accent); color:#fff; font-size:14px; font-weight:600; padding:12px 20px; border-radius:10px; border:none; cursor:pointer; font-family:'Inter',sans-serif; transition:opacity .15s; }
+  .rm-cta:hover { opacity:.88; }
+  .rm-card:not(.rm-top) .rm-cta { background:var(--white); color:var(--ink); border:1.5px solid var(--border); }
+  .rm-others h4 { font-size:14px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-light); margin-bottom:14px; }
+  .rm-olab small { display:block; font-size:11px; color:var(--ink-light); margin-top:1px; }
+  .rm-orow { display:grid; grid-template-columns:minmax(150px,300px) 1fr 34px; align-items:center; gap:12px; font-size:13px; color:var(--ink-mid); padding:5px 0; }
+  .rm-orow .rm-meter { height:6px; }
+  .rm-orow .rm-meter > span { background:#9CA3AF; }
+  .rm-orow b { font-family:'JetBrains Mono',monospace; font-weight:600; text-align:right; }
+  .rm-note { font-size:12px; color:var(--ink-light); line-height:1.55; margin:6px 2px 18px; }
+  @media (max-width:560px) { .rm-card, .rm-card.rm-top { padding:22px 20px; } .rm-top h3 { font-size:25px; } .rm-orow { grid-template-columns:1fr 64px 30px; } }
   .file-chosen { display:none; align-items:center; gap:10px; background:var(--accent-light); border:1.5px solid #BFCFFF; border-radius:10px; padding:12px 16px; margin-top:16px; font-size:14px; font-weight:500; color:var(--accent); }
 
   /* LOADING */
@@ -406,15 +439,19 @@
 
 <!-- HERO -->
 <section class="hero" id="heroSection">
-  <span class="hero-eyebrow">Built for Finance Careers</span>
-  <h1>Increase your probability of getting <em>interviews</em> at top finance firms.</h1>
-  <p>The only CV tool built specifically for Investment Banking, Asset Management, Private Equity and Hedge Fund applications — with employer-level benchmarking, not generic advice.</p>
-  <p class="hero-stat">Tailored scoring across 12 finance sub-sectors</p>
+  <span class="hero-eyebrow" id="heroEyebrow">Built for Finance Careers</span>
+  <h1 id="heroH1">Increase your probability of getting <em>interviews</em> at top finance firms.</h1>
+  <p id="heroP">The only CV tool built specifically for Investment Banking, Asset Management, Private Equity and Hedge Fund applications — with employer-level benchmarking, not generic advice.</p>
+  <p class="hero-stat" id="heroStat">Tailored scoring across 12 finance sub-sectors</p>
 </section>
 
 <!-- UPLOAD -->
 <section class="upload-section" id="uploadSection">
   <div id="analysisError" role="alert" style="display:none;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:10px;padding:12px 16px;margin:0 auto 16px;max-width:720px;font-size:14px;line-height:1.5"></div>
+  <div class="mode-tabs" id="modeTabs" role="tablist" aria-label="Choose a tool">
+    <button class="mode-tab active" id="tabScore" role="tab" aria-selected="true" onclick="setMode('score')">📊 Score my CV</button>
+    <button class="mode-tab" id="tabMatch" role="tab" aria-selected="false" onclick="setMode('match')">🧭 Find my best-fit role <span class="mode-new">FREE · NEW</span></button>
+  </div>
   <div class="upload-card" id="uploadCard">
     <div class="upload-icon">
       <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
@@ -441,7 +478,7 @@
     <textarea id="cvTextArea" rows="5" placeholder="Paste your full CV text here — copy directly from Word or Google Docs…" style="width:100%;padding:12px 16px;border:1.5px solid var(--border);border-radius:10px;font-family:'Inter',sans-serif;font-size:14px;color:var(--ink);background:var(--white);outline:none;resize:vertical;line-height:1.6;transition:border-color .2s;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"></textarea>
   </div>
 
-  <div class="job-input-wrap">
+  <div class="job-input-wrap" id="industryWrap">
     <label>Target industry <span style="color:var(--danger);font-weight:600">*</span></label>
     <div class="industry-grid" id="industryGrid">
       <button class="ind-btn" data-industry="ib" onclick="selectIndustry(this)">🏦 Investment Banking</button>
@@ -460,12 +497,12 @@
     <p id="industryNote" style="font-size:12px;color:var(--ink-light);margin-top:8px;min-height:18px"></p>
   </div>
 
-  <div class="job-input-wrap">
+  <div class="job-input-wrap" id="roleWrap">
     <label for="jobRoleInput">Specific job title <span style="color:var(--ink-light);font-weight:400">(optional)</span></label>
     <input type="text" id="jobRoleInput" placeholder="e.g. Investment Banking Analyst, Solicitor, UX Designer">
   </div>
 
-  <div class="job-input-wrap" style="background:var(--accent-light);border:1.5px solid var(--accent);border-radius:12px;padding:16px 18px 18px">
+  <div class="job-input-wrap" id="jdWrap" style="background:var(--accent-light);border:1.5px solid var(--accent);border-radius:12px;padding:16px 18px 18px">
     <label for="jdTextArea" style="display:block;margin-bottom:2px">
       <span style="font-size:15px;font-weight:600;color:var(--ink)">Will this CV get you <em style="font-style:italic">this specific job?</em></span>
     </label>
@@ -473,10 +510,11 @@
     <textarea id="jdTextArea" rows="4" placeholder="Paste the full job description here…" style="width:100%;padding:12px 16px;border:1.5px solid var(--border);border-radius:10px;font-family:'Inter',sans-serif;font-size:14px;color:var(--ink);background:var(--white);outline:none;resize:vertical;line-height:1.6;transition:border-color .2s;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"></textarea>
   </div>
 
-  <button class="analyse-btn" onclick="startAnalysis()">
+  <button class="analyse-btn" id="analyseBtn" onclick="onAnalyseClick()">
     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    Analyse my CV
+    <span id="analyseBtnText">Analyse my CV</span>
   </button>
+  <p class="rm-status" id="rmStatus" role="status" aria-live="polite"></p>
 </section>
 
 <div class="proof-bar" id="proofBar">
@@ -484,6 +522,20 @@
   <div class="proof-stat"><span class="proof-num">AI</span><span class="proof-label">powered scoring &amp; keyword analysis</span></div>
   <div class="proof-stat"><span class="proof-num">Free</span><span class="proof-label">core ATS score, no signup</span></div>
 </div>
+
+<!-- ROLE MATCH RESULTS (free tool) -->
+<section class="results-section" id="roleMatchSection">
+  <div class="results-header">
+    <h2>Your best-fit finance roles</h2>
+    <button class="restart-btn" onclick="roleMatchRestart()">↩ Try another CV</button>
+  </div>
+  <p class="rm-headline" id="rmHeadline"></p>
+  <div id="rmTop"></div>
+  <div class="rm-card rm-others" id="rmOthersCard"><h4>Also strong fits</h4><div id="rmOthers"></div></div>
+  <p class="rm-note" id="rmSaved" style="display:none"></p>
+  <p class="rm-note">Role Match is AI-generated guidance based only on the text of your CV. "Match strength" shows how closely your CV's evidence lines up with what is typically looked for at entry level in each job title. It is not your CV score, a prediction of any hiring outcome, or career advice, and it does not reflect any firm's view.</p>
+  <p class="rm-note">Preparing for interviews in your best-fit role? Browse <a href="/vault.html" style="color:var(--accent)">crowdsourced interview questions submitted by candidates</a> in the Interview Vault.</p>
+</section>
 
 <!-- LOADING -->
 <div class="loading-state" id="loadingState">
@@ -765,7 +817,7 @@
 
 
 <script>
-  let cvText = '', jobRole = '', jdText = '', analysisData = null, rewriteText = '', proUnlocked = false;
+  let cvFileText = '', cvText = '', jobRole = '', jdText = '', analysisData = null, rewriteText = '', proUnlocked = false;
 
   // ── AUTO-UNLOCK ON RETURN FROM STRIPE ──────────────────────────────
   // Called at bottom of script after all functions are defined
@@ -869,7 +921,7 @@
               showToast('Could not extract text. Please paste your CV text directly.');
               return;
             }
-            cvText = text;
+            cvText = text; cvFileText = text;
             document.getElementById('cvTextArea').value = text.length > 5000 ? text.substring(0, 5000) + '\n\n[Preview truncated - full document loaded for analysis]' : text;
             showToast('\u2713 Word document read successfully');
           } catch(err) {
@@ -889,7 +941,7 @@
           showToast('File appears empty. Please paste your CV text directly.');
           return;
         }
-        cvText = text;
+        cvText = text; cvFileText = text;
         document.getElementById('cvTextArea').value = text.length > 5000 ? text.substring(0, 5000) + '\n\n[Preview truncated - full document loaded for analysis]' : text;
         showToast('\u2713 File read successfully');
       };
@@ -929,6 +981,19 @@
 
   let analysisIv = null;
 
+  // Which CV text to analyse. A file upload keeps its FULL text in cvFileText while the
+  // box only shows a 5,000-char preview, so use the full text only while the box still
+  // holds that untouched preview. Otherwise (pasted, edited, or replaced) the box wins,
+  // so a shorter/different CV can never be silently swapped for an earlier, longer one.
+  function resolveCv(ta) {
+    if (!ta) return cvText;
+    if (cvFileText) {
+      const f = cvFileText.trim();
+      if (ta === f || (ta.indexOf('[Preview truncated') > -1 && ta.indexOf(f.substring(0, 200)) === 0)) return cvFileText;
+    }
+    return ta;
+  }
+
   function startAnalysis() {
     const ta = document.getElementById('cvTextArea').value.trim();
     jobRole = document.getElementById('jobRoleInput').value.trim();
@@ -939,10 +1004,7 @@
     // If a file was uploaded, cvText holds the full untruncated content — don't overwrite
     // it with the textarea which only shows a 3000-char preview.
     // Only use textarea content if no file was uploaded (i.e. user pasted directly).
-    if (!cvText || ta.length > cvText.length) {
-      // User pasted more text than what came from the file, or no file uploaded
-      cvText = ta;
-    }
+    cvText = resolveCv(ta);
     // If cvText is already set from a file upload and textarea is just the preview, keep cvText as-is
     document.getElementById('heroSection').style.display = 'none';
     document.getElementById('uploadSection').style.display = 'none';
@@ -978,6 +1040,176 @@
     const box = document.getElementById('analysisError');
     if (box) { box.textContent = message; box.style.display = 'block'; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     trackEvent('analysis_failed');
+  }
+
+  // ── ROLE MATCH (free tool) ───────────────────────────────────────────
+  // "Which specific finance job titles does my CV fit best?" One AI call (/api/role-match)
+  // scores the CV against 40+ specific entry-level titles; the server ranks them. The result is kept in
+  // THIS browser only (like score reports) so the same CV shows the same answer.
+  const RM_VERSION = 'rm2', RM_PREFIX = 'fcv_role_', RM_MAX = 5, RM_DAYS = 30;
+  const RM_EMOJI = { ib:'🏦', am:'📈', pe:'💰', hf:'🦅', er:'🔎', st:'⚡', wm:'🤝', cf:'🏢', insurance:'🛡️', risk:'⚖️', retailbank:'🏛️', fintech:'⚙️' };
+  let appMode = 'score', heroOrig = null, rmTimer = null, rmBusy = false;
+
+  function setMode(m) {
+    if (m !== 'score' && m !== 'match') return;
+    appMode = m;
+    const match = m === 'match';
+    if (!heroOrig) heroOrig = {
+      eyebrow: document.getElementById('heroEyebrow').textContent, h1: document.getElementById('heroH1').innerHTML,
+      p: document.getElementById('heroP').textContent, stat: document.getElementById('heroStat').textContent };
+    document.getElementById('tabScore').classList.toggle('active', !match);
+    document.getElementById('tabMatch').classList.toggle('active', match);
+    document.getElementById('tabScore').setAttribute('aria-selected', String(!match));
+    document.getElementById('tabMatch').setAttribute('aria-selected', String(match));
+    ['industryWrap', 'roleWrap', 'jdWrap'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = match ? 'none' : ''; });
+    document.getElementById('analyseBtnText').textContent = match ? 'Find my best-fit role' : 'Analyse my CV';
+    document.getElementById('heroEyebrow').textContent = match ? 'Free · New' : heroOrig.eyebrow;
+    document.getElementById('heroH1').innerHTML = match ? 'Which finance role is your CV <em>best suited to</em>?' : heroOrig.h1;
+    document.getElementById('heroP').textContent = match
+      ? "Breaking into finance is hard, and it isn't always obvious which area suits you. Paste your CV to see how its evidence lines up with 40+ specific entry-level finance job titles, from M&A analyst to equity research to risk. Free, no signup."
+      : heroOrig.p;
+    document.getElementById('heroStat').textContent = match ? 'Matched across 40+ specific finance roles' : heroOrig.stat;
+    const eb = document.getElementById('analysisError'); if (eb) eb.style.display = 'none';
+    trackEvent('mode_selected', { mode: m });
+  }
+  function onAnalyseClick() { if (appMode === 'match') startRoleMatch(); else startAnalysis(); }
+
+  function rmClearAll() { try { Object.keys(localStorage).filter(k => k.indexOf(RM_PREFIX) === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  async function rmKey(cv) { return RM_PREFIX + await scanHash(RM_VERSION + '|' + scanNorm(cv)); }
+  function rmGet(key) {
+    try {
+      const o = JSON.parse(localStorage.getItem(key) || 'null');
+      if (!o || !o.result || !Array.isArray(o.result.top) || !o.result.top.length || !o.result.top[0].title || typeof o.t !== 'number' || Date.now() - o.t > RM_DAYS * 864e5) { if (o) localStorage.removeItem(key); return null; }
+      return o.result;
+    } catch (e) { return null; }
+  }
+  function rmSet(key, result) {
+    try {
+      localStorage.setItem(key, JSON.stringify({ t: Date.now(), result }));
+      const all = Object.keys(localStorage).filter(k => k.indexOf(RM_PREFIX) === 0);
+      if (all.length > RM_MAX) all.map(k => { let t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} return { k, t }; })
+        .sort((a, b) => a.t - b.t).slice(0, all.length - RM_MAX).forEach(x => localStorage.removeItem(x.k));
+    } catch (e) {}
+  }
+
+  function rmStatus(text) { const e = document.getElementById('rmStatus'); if (e) e.textContent = text || ''; }
+  function rmFinishBusy() {
+    rmBusy = false; clearInterval(rmTimer); rmStatus('');
+    const b = document.getElementById('analyseBtn'); if (b) b.disabled = false;
+    document.getElementById('analyseBtnText').textContent = appMode === 'match' ? 'Find my best-fit role' : 'Analyse my CV';
+  }
+  function rmFail(message) {
+    rmFinishBusy();
+    const box = document.getElementById('analysisError');
+    if (box) { box.textContent = message; box.style.display = 'block'; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    trackEvent('rolematch_failed');
+  }
+
+  async function startRoleMatch() {
+    if (rmBusy) return;
+    const ta = document.getElementById('cvTextArea').value.trim();
+    if (!ta && !cvText) { showToast('Please paste your CV text or upload a file first.'); return; }
+    cvText = resolveCv(ta);
+    if (cvText.trim().length < 150) { showToast('Please paste more of your CV so we can match it properly.'); return; }
+    const eb = document.getElementById('analysisError'); if (eb) eb.style.display = 'none';
+    rmBusy = true;
+    const btn = document.getElementById('analyseBtn'); btn.disabled = true;
+    document.getElementById('analyseBtnText').textContent = 'Matching your CV…';
+    const lines = ['Reading your CV…', 'Comparing it against 40+ finance job titles…', 'Ranking your best fits…'];
+    let li = 0; rmStatus(lines[0]);
+    clearInterval(rmTimer); rmTimer = setInterval(() => { li = Math.min(li + 1, lines.length - 1); rmStatus(lines[li]); }, 5000);
+    trackEvent('rolematch_started');
+    if (typeof gtag !== 'undefined') gtag('event', 'rolematch_started', { event_category: 'engagement' });
+    try {
+      const key = await rmKey(cvText);
+      const saved = rmGet(key);
+      if (saved) { rmFinishBusy(); trackEvent('rolematch_completed', { top: saved.top[0].id, saved: true }); renderRoleMatch(saved, true); return; }
+      const res = await fetch('/api/role-match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cvText }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.result && Array.isArray(data.result.top) && data.result.top.length) {
+        rmSet(key, data.result);
+        rmFinishBusy();
+        trackEvent('rolematch_completed', { top: data.result.top[0].id, saved: false });
+        if (typeof gtag !== 'undefined') gtag('event', 'rolematch_completed', { event_category: 'engagement', event_label: data.result.top[0].id });
+        renderRoleMatch(data.result, false);
+      } else if (res.status === 429 && data.capReached) {
+        rmFail("We've hit today's free analysis limit. Please try again tomorrow.");
+      } else if ((res.status === 400 || res.status === 422 || res.status === 429) && data.error) {
+        rmFail(data.error);
+      } else {
+        rmFail("We couldn't match your CV just now. Nothing was saved. Please try again in a minute.");
+      }
+    } catch (err) {
+      console.warn('Role match failed:', err.message);
+      rmFail("We couldn't reach the service. Please check your connection and try again. Nothing was saved.");
+    }
+  }
+
+  function rmEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function rmLine(label, text) { const p = rmEl('p', 'rm-line'); const b = rmEl('strong', null, label + ' '); p.appendChild(b); p.appendChild(document.createTextNode(text)); return p; }
+
+  function renderRoleMatch(r, fromSaved) {
+    document.getElementById('rmHeadline').textContent = r.headline || '';
+    const top = document.getElementById('rmTop'); top.innerHTML = '';
+    const seenSectors = {};
+    r.top.forEach((t, i) => {
+      const fit = Math.max(0, Math.min(100, Number(t.fit) || 0));
+      const card = rmEl('div', 'rm-card' + (i === 0 ? ' rm-top' : ''));
+      card.appendChild(rmEl('div', 'rm-rank', i === 0 ? '#1 · Best fit' : '#' + (i + 1)));
+      card.appendChild(rmEl('h3', null, t.title || t.id));
+      card.appendChild(rmEl('div', 'rm-sector', (RM_EMOJI[t.sector] || '') + ' ' + (t.sectorLabel || '')));
+      const m = rmEl('div', 'rm-meter'); const sp = document.createElement('span'); sp.style.width = fit + '%'; m.appendChild(sp); card.appendChild(m);
+      card.appendChild(rmEl('div', 'rm-fit', 'Match strength ' + fit + '/100'));
+      if (t.evidence) card.appendChild(rmLine('Why it fits:', t.evidence));
+      if (t.gap) card.appendChild(rmLine('Biggest gap:', t.gap));
+      // One "score for this sector" button per sector (the first card of it), not one per card.
+      if (!seenSectors[t.sector]) {
+        seenSectors[t.sector] = true;
+        const btn = rmEl('button', 'rm-cta', 'Score my CV for ' + (t.sectorLabel || 'this sector') + ' →');
+        btn.onclick = () => roleMatchScoreFor(t.sector, i + 1, t.id);
+        card.appendChild(btn);
+      }
+      top.appendChild(card);
+    });
+    const oth = document.getElementById('rmOthers'); oth.innerHTML = '';
+    (r.others || []).forEach(o => {
+      const fit = Math.max(0, Math.min(100, Number(o.fit) || 0));
+      const row = rmEl('div', 'rm-orow');
+      const lab = rmEl('span', 'rm-olab'); lab.appendChild(document.createTextNode(o.title || o.id));
+      lab.appendChild(rmEl('small', null, (RM_EMOJI[o.sector] || '') + ' ' + (o.sectorLabel || ''))); row.appendChild(lab);
+      const m = rmEl('div', 'rm-meter'); const sp = document.createElement('span'); sp.style.width = fit + '%'; m.appendChild(sp); row.appendChild(m);
+      row.appendChild(rmEl('b', null, String(fit))); oth.appendChild(row);
+    });
+    document.getElementById('rmOthersCard').style.display = (r.others || []).length ? '' : 'none';
+    const sv = document.getElementById('rmSaved');
+    sv.style.display = fromSaved ? '' : 'none'; sv.textContent = fromSaved ? 'Showing your saved result for this exact CV.' : '';
+    document.getElementById('heroSection').style.display = 'none';
+    document.getElementById('uploadSection').style.display = 'none';
+    document.getElementById('proofBar').style.display = 'none';
+    document.getElementById('roleMatchSection').classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function roleMatchRestart() {
+    document.getElementById('roleMatchSection').classList.remove('active');
+    document.getElementById('heroSection').style.display = '';
+    document.getElementById('uploadSection').style.display = '';
+    document.getElementById('proofBar').style.display = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // From a Role Match result straight into the (free) CV score for that sector.
+  function roleMatchScoreFor(id, rank, roleId) {
+    trackEvent('rolematch_score_clicked', { industry: id, rank: rank, role: roleId });
+    if (typeof gtag !== 'undefined') gtag('event', 'rolematch_score_clicked', { event_category: 'engagement', event_label: id });
+    document.getElementById('roleMatchSection').classList.remove('active');
+    setMode('score');
+    const btn = document.querySelector('.ind-btn[data-industry="' + id + '"]');
+    if (btn) selectIndustry(btn);
+    document.getElementById('heroSection').style.display = '';
+    document.getElementById('uploadSection').style.display = '';
+    document.getElementById('proofBar').style.display = '';
+    startAnalysis();
   }
 
   // ── SCORE CONSISTENCY ────────────────────────────────────────────────
@@ -2084,7 +2316,7 @@
     try { const c = await getAuthClient(); await c.auth.signOut(); } catch (e) { console.warn('Sign out error:', e); }
     // This browser stops being recognised as a CV Pro owner until they sign in again.
     try { localStorage.removeItem('fcv_pro_owner_email'); } catch (e) {}
-    scanClearAll();   // saved reports hold CV-derived text: don't leave them on a shared computer
+    scanClearAll(); rmClearAll();   // saved reports hold CV-derived text: don't leave them on a shared computer
     accountIsPro = false; lastSyncedToken = '';
     location.reload();
   }
@@ -2874,7 +3106,7 @@ BSc Business Management | University of Manchester | 2015–2018`;
         </div>
         <div class="legal-section">
           <h4>Data retention</h4>
-          <p>Your CV text is sent to our AI provider to generate your analysis and is <strong>not stored on our servers</strong>. To keep your score consistent when you re-scan an unchanged CV, a copy of your latest results is saved in your own browser on your device only (for up to 30 days; clearing your browser data or signing out removes it). We retain your email address and account details for as long as you have an account, and delete them within 30 days of an account-deletion request. Anonymised score and feedback-category data (with no link to you) is retained to power percentile rankings and aggregate statistics.</p>
+          <p>Your CV text is sent to our AI provider to generate your analysis and is <strong>not stored on our servers</strong>. To keep your score consistent when you re-scan an unchanged CV, a copy of your latest results (CV score reports and Role Match results) is saved in your own browser on your device only (for up to 30 days; clearing your browser data or signing out removes it). We retain your email address and account details for as long as you have an account, and delete them within 30 days of an account-deletion request. Anonymised score and feedback-category data (with no link to you) is retained to power percentile rankings and aggregate statistics.</p>
         </div>
         <div class="legal-section">
           <h4>Lawful basis for processing</h4>
@@ -3029,13 +3261,19 @@ BSc Business Management | University of Manchester | 2015–2018`;
     document.getElementById('navProBadge').style.display='none';
     document.getElementById('payBtn').disabled=false;
     document.getElementById('payBtn').innerHTML='🔒 Pay £7.99 — Secure Checkout';
-    cvText=''; analysisData=null; rewriteText='';
+    cvText=''; cvFileText=''; analysisData=null; rewriteText='';
     try { resetFixCard(); } catch(e) {}
     window.scrollTo({top:0,behavior:'smooth'});
   }
 
   // Run after all functions defined
   checkPaidReturn();
+
+  // Deep link used in LinkedIn/email: financecareervault.com/?tool=role-match
+  try {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('tool') === 'role-match' || location.hash === '#role-match') setMode('match');
+  } catch (e) {}
 
   // ── EMAIL GATE & CV SCORE STORAGE ───────────────────────────────────
   let emailGatePassed = false;
