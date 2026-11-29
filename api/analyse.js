@@ -170,6 +170,12 @@ Rules:
 
     const data = await response.json();
 
+    // Real token usage per scan, so costs are measured rather than estimated.
+    if (data.usage) {
+      const inT = data.usage.input_tokens || 0, outT = data.usage.output_tokens || 0;
+      console.log('usage ' + JSON.stringify({ endpoint: 'analyse', in: inT, out: outT, usd: +(inT * 2e-6 + outT * 1e-5).toFixed(4) }));
+    }
+
     if (data.error) {
       console.error('Anthropic error:', data.error);
       console.error('AI analysis error:', data.error.message);

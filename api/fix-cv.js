@@ -287,6 +287,43 @@ export default async function handler(req, res) {
     }
   } catch (e) { console.warn('fix-cv cap check failed (failing open):', e.message); }
 
+  // ── Per-buyer daily fix limit (full mode only). Taken atomically in the DB
+  // (fix_usage_take, see fix-usage-migration.sql) BEFORE any AI spend and
+  // handed back if the attempt fails, so an error never costs the customer a
+  // fix. Fails open if the function isn't installed yet.
+  const FIX_LIMIT = Math.max(1, parseInt(process.env.FIX_DAILY_LIMIT || '10', 10) || 10);
+  let slotTaken = false;
+  if (mode === 'full') {
+    try {
+      const r = await fetch(`${supabaseUrl}/rest/v1/rpc/fix_usage_take`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...sbHeaders },
+        body: JSON.stringify({ p_email: email, p_limit: FIX_LIMIT })
+      });
+      if (r.ok) {
+        const rows = await r.json();
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        if (row && row.ok === false) {
+          return res.status(429).json({ error: 'daily_fix_limit', limit: FIX_LIMIT, message: `You've used today's ${FIX_LIMIT} CV fixes. The allowance resets at midnight UK time.` });
+        }
+        if (row && row.ok === true) slotTaken = true;
+      } else {
+        console.warn('fix-cv daily limit unavailable (failing open):', r.status);
+      }
+    } catch (e) { console.warn('fix-cv daily limit check failed (failing open):', e.message); }
+  }
+  async function releaseSlot() {
+    if (!slotTaken) return;
+    slotTaken = false;
+    try {
+      await fetch(`${supabaseUrl}/rest/v1/rpc/fix_usage_release`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...sbHeaders },
+        body: JSON.stringify({ p_email: email })
+      });
+    } catch (e) { console.warn('fix-cv slot release failed:', e.message); }
+  }
+
   // ── Real peer data (never produced by the model)
   const indKey = industryLabels[industry] ? industry : 'all';
   let statRows = [];
@@ -364,7 +401,7 @@ Return ONLY valid JSON (no markdown, no backticks):
 }
 Include EVERY section, role, degree, activity and bullet. If dates sit on the same line as the organisation, put them in "right".`;
 
-  async function callClaude(prompt, maxTokens) {
+  async function callClaude(prompt, maxTokens, label) {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
@@ -377,6 +414,11 @@ Include EVERY section, role, degree, activity and bullet. If dates sit on the sa
     });
     const data = await response.json();
     if (data.error) throw new Error(`${data.error.type}: ${data.error.message}`);
+    // Real token usage per call, so costs are measured rather than estimated.
+    if (data.usage) {
+      const inT = data.usage.input_tokens || 0, outT = data.usage.output_tokens || 0;
+      console.log('usage ' + JSON.stringify({ endpoint: 'fix-cv', call: label, mode, in: inT, out: outT, usd: +(inT * 2e-6 + outT * 1e-5).toFixed(4) }));
+    }
     const raw = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
     const m = raw.match(/\{[\s\S]*\}/);
     if (!m) throw new Error(`no JSON (stop_reason ${data.stop_reason}; blocks ${(data.content || []).map(b => b.type).join(',') || 'none'})`);
@@ -386,14 +428,15 @@ Include EVERY section, role, degree, activity and bullet. If dates sit on the sa
 
   let parsed, structRaw = null;
   try {
-    const jobs = [callClaude(fixPrompt, mode === 'full' ? 8000 : 6000)];
+    const jobs = [callClaude(fixPrompt, mode === 'full' ? 8000 : 6000, 'fixes')];
     if (mode === 'full') {
       // A structure failure must NOT sink the fixes — it only withholds the download.
-      jobs.push(callClaude(structPrompt, 8000).catch(e => { console.error('fix-cv structure call failed:', e.message); return null; }));
+      jobs.push(callClaude(structPrompt, 8000, 'structure').catch(e => { console.error('fix-cv structure call failed:', e.message); return null; }));
     }
     [parsed, structRaw] = await Promise.all(jobs);
   } catch (err) {
     console.error('fix-cv model error:', err.message);
+    await releaseSlot();
     // Details stay in the server logs (Vercel → Logs), not in the response.
     return res.status(500).json({ error: 'Fix temporarily unavailable. Please try again.' });
   }
@@ -420,6 +463,7 @@ Include EVERY section, role, degree, activity and bullet. If dates sit on the sa
   if (mode === 'sample') fixes = fixes.slice(0, 1);
   if (fixes.length === 0) {
     console.error('fix-cv: no valid fixes after validation', dropped);
+    await releaseSlot();
     return res.status(500).json({ error: "We couldn't produce a reliable fix for this CV. Please try again." });
   }
   attachPeerStats(fixes, statRows, indKey);
