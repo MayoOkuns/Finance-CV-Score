@@ -1297,6 +1297,8 @@
         trackEvent('rolematch_completed', { top: data.result.top[0].id, saved: false, secs: Math.round((Date.now() - ldT0) / 1000) });
         if (typeof gtag !== 'undefined') gtag('event', 'rolematch_completed', { event_category: 'engagement', event_label: data.result.top[0].id });
         renderRoleMatch(data.result, false);
+      } else if (res.status === 429 && !data.capReached) {
+        analysisFailed("You've run a lot of scans in a short time, so we've paused you for a few minutes. Please wait about 10 minutes and try again. Nothing was saved.");
       } else if (res.status === 429 && data.capReached) {
         rmFail("We've hit today's free analysis limit. Please try again tomorrow.");
       } else if ((res.status === 400 || res.status === 422 || res.status === 429) && data.error) {
