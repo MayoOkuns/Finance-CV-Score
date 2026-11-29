@@ -403,6 +403,26 @@
   .percentile-marker::after { content:''; display:block; width:2px; height:34px; background:var(--ink); margin-top:2px; }
   .percentile-marker span { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; background:var(--ink); color:white; padding:2px 8px; border-radius:6px; white-space:nowrap; }
   .percentile-scale { display:flex; justify-content:space-between; font-size:11px; color:var(--ink-light); font-family:'JetBrains Mono',monospace; }
+  /* Percentile = the headline of the results page (the one thing generic AI can't produce) */
+  .percentile-card.pc-hero { text-align:center; border:2px solid var(--accent); background:linear-gradient(180deg,var(--accent-light) 0%,var(--white) 58%); padding:30px 34px 26px; box-shadow:0 10px 30px rgba(37,99,235,.12); }
+  .pc-badge { display:inline-block; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; letter-spacing:.05em; padding:5px 11px; border-radius:20px; text-transform:uppercase; }
+  .pc-badge.real { background:#DCFCE7; color:#166534; }
+  .pc-badge.est { background:#FEF3C7; color:#92400E; }
+  .pc-title { font-family:'Instrument Serif',serif; font-size:24px; line-height:1.25; font-weight:400; letter-spacing:-.3px; margin:14px 0 2px; }
+  .pc-hero-num { font-family:'Instrument Serif',serif; font-size:68px; line-height:1.05; letter-spacing:-1.8px; color:var(--accent); margin:4px 0 8px; }
+  .pc-sub { font-size:14px; color:var(--ink-mid); line-height:1.5; max-width:540px; margin:0 auto; }
+  .pc-hero .percentile-body { margin-top:56px; text-align:left; }
+  .pc-hero .percentile-bar-track { height:20px; border-radius:10px; }
+  .pc-hero .percentile-marker { top:-32px; }
+  .pc-hero .percentile-marker::after { height:42px; width:3px; }
+  .pc-hero .percentile-marker span { font-size:12px; padding:3px 10px; }
+  .pc-hero .percentile-scale { margin-top:2px; }
+  .pc-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:22px; }
+  .pc-stat { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:12px 6px 10px; }
+  .pc-stat b { display:block; font-family:'Instrument Serif',serif; font-size:30px; font-weight:400; line-height:1.1; }
+  .pc-stat span { display:block; font-size:11px; color:var(--ink-light); margin-top:3px; line-height:1.3; }
+  .pc-hero #percentileMethodology { text-align:left; }
+  @media (max-width:560px) { .percentile-card.pc-hero { padding:24px 18px 22px; } .pc-hero-num { font-size:50px; letter-spacing:-1.2px; } .pc-title { font-size:21px; } .pc-stat b { font-size:25px; } }
   .percentile-lock-overlay { position:absolute; inset:0; background:rgba(247,246,243,0.75); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; backdrop-filter:blur(2px); padding:20px; text-align:center; }
 
   /* JD MATCH CARD */
@@ -670,13 +690,11 @@
   <!-- DIAGNOSIS + FIX — all behind the email gate only. Order: percentile → issues → keywords → Fix (the only paid part) → breakdown. -->
   <div id="gatedContent" style="display:none">
     <!-- PERCENTILE RANKING — free, directly under the score ring -->
-    <div class="percentile-card" id="percentileCard">
-      <div class="percentile-header">
-        <div>
-          <h3>How You Compare</h3>
-          <p id="percentileSub" style="font-size:13px;color:var(--ink-light);margin-top:2px"></p>
-        </div>
-      </div>
+    <div class="percentile-card pc-hero" id="percentileCard">
+      <span class="pc-badge est" id="percentileBadge">Estimate · modelled benchmark</span>
+      <h3 class="pc-title">How you rank against other applicants</h3>
+      <div class="pc-hero-num" id="percentileHero" aria-live="polite"></div>
+      <p id="percentileSub" class="pc-sub"></p>
       <div class="percentile-body" id="percentileBody">
         <div class="percentile-bar-track">
           <div class="percentile-bar-fill" id="percentileBarFill"></div>
@@ -686,6 +704,7 @@
           <span>0th</span><span>25th</span><span>50th</span><span>75th</span><span>100th</span>
         </div>
       </div>
+      <div class="pc-stats" id="percentileStats"></div>
       <p id="percentileMethodology" style="font-size:11px;color:var(--ink-light);margin-top:14px;line-height:1.5;">
         <strong>Methodology:</strong> Benchmarked against typical scoring patterns for this sub-sector. It is intended as a directional guide,
         not a guarantee of recruiter outcomes.
@@ -2160,6 +2179,24 @@
     markerLabel.textContent = ord;
     document.getElementById('percentileSub').textContent =
       `Your score of ${data.overallScore} places you in an estimated ${result.percentile}${ordSuffix(result.percentile)} percentile for ${label} CVs (modelled average: ${result.mean}). See methodology below.`;
+    // Headline treatment. Honest by construction: until a sector has enough real scores this is
+    // labelled an ESTIMATE; the "real data" badge only appears when real scores are actually used.
+    const bm = (industryKeywords[data.industry] || industryKeywords.ib).benchmark;
+    const paintHero = (kind, n, median, top10) => {
+      const hero = document.getElementById('percentileHero'); if (hero) hero.textContent = markerLabel.textContent;
+      const badge = document.getElementById('percentileBadge');
+      if (badge) { badge.className = 'pc-badge ' + kind; badge.textContent = kind === 'real' ? '✓ Real data · ' + n + ' CVs scanned here' : 'Estimate · modelled benchmark'; }
+      const st = document.getElementById('percentileStats');
+      if (st) {
+        st.innerHTML = '';
+        [[String(data.overallScore), 'Your score'], [String(median), kind === 'real' ? 'Median score' : 'Typical score (est.)'], [String(top10), 'Top 10% starts at']].forEach(([v, l]) => {
+          const d = document.createElement('div'); d.className = 'pc-stat';
+          const b = document.createElement('b'); b.textContent = v; const sp = document.createElement('span'); sp.textContent = l;
+          d.appendChild(b); d.appendChild(sp); st.appendChild(d);
+        });
+      }
+    };
+    paintHero('est', 0, Math.round(result.mean), Math.min(100, Math.round(bm.mean + 1.2816 * bm.sd)));
 
     // Upgrade to REAL percentile once 30+ scores exist for this industry
     getRealPercentile(data.overallScore, data.industry).then(real => {
@@ -2169,6 +2206,7 @@
           real.percentile >= 75 ? 'Top 25%' : `${real.percentile}${ordSuffix(real.percentile)} percentile`;
         document.getElementById('percentileSub').textContent =
           `Your score of ${data.overallScore} places you in the ${real.percentile}${ordSuffix(real.percentile)} percentile of ${real.sampleSize} real ${label} CVs scored on this platform.`;
+        paintHero('real', real.sampleSize, real.median, real.p90);
         // Update the methodology note too — it previously stayed static and
         // contradicted the line above once real data was actually in use.
         const methEl = document.getElementById('percentileMethodology');
@@ -2217,7 +2255,7 @@
     // (Skipped for a saved/pinned re-scan of a CV already counted, so repeat scans
     // of the same CV don't inflate the percentile data.)
     try {
-      if (!skipScoreStore) storeCVScore(data.overallScore, data.industry || selectedIndustry, data.issueTags);
+      if (!skipScoreStore) storeCVScore(data.overallScore, data.industry || selectedIndustry, data.issueTags, jobRole);
       skipScoreStore = false;
       const fp = document.getElementById('scoreFinePrint');
       if (fp) fp.textContent = (scanSource === 'saved' ? 'Showing your saved score for this exact CV. ' : '') + 'Scores are AI-generated and can vary by a few points between runs.';
@@ -3297,6 +3335,7 @@ BSc Business Management | University of Manchester | 2015–2018`;
             <li>To generate your CV analysis, score, and keyword feedback.</li>
             <li>To process payments for Pro features.</li>
             <li>To improve the accuracy and relevance of our scoring models, including anonymised statistics on common CV issues (e.g. "X% of CVs scored were missing quantified achievements") derived from anonymised, non-identifying category labels — never CV text.</li>
+            <li>To build anonymised benchmarks: when you score a CV we record the score, the sector, issue-category labels and, if you enter one, the target job title (with any emails, links and numbers removed). When you use Role Match we record which roles fit best as numbers only. None of this is linked to your name, email or CV text.</li>
             <li>Where you have separately opted in, to understand outcomes (e.g. whether a scored CV led to an interview or offer) in anonymised or pseudonymised form, to improve scoring accuracy over time. We will always ask separately and clearly before collecting this, and it is never required to use the core Service.</li>
           </ul>
         </div>
@@ -3306,7 +3345,7 @@ BSc Business Management | University of Manchester | 2015–2018`;
         </div>
         <div class="legal-section">
           <h4>Data retention</h4>
-          <p>Your CV text is sent to our AI provider to generate your analysis and is <strong>not stored on our servers</strong>. To keep your score consistent when you re-scan an unchanged CV, a copy of your latest results (CV score reports and Role Match results) is saved in your own browser on your device only (for up to 30 days; clearing your browser data or signing out removes it). We retain your email address and account details for as long as you have an account, and delete them within 30 days of an account-deletion request. Anonymised score and feedback-category data (with no link to you) is retained to power percentile rankings and aggregate statistics.</p>
+          <p>Your CV text is sent to our AI provider to generate your analysis and is <strong>not stored on our servers</strong>. To keep your score consistent when you re-scan an unchanged CV, a copy of your latest results (CV score reports and Role Match results) is saved in your own browser on your device only (for up to 30 days; clearing your browser data or signing out removes it). We retain your email address and account details for as long as you have an account, and delete them within 30 days of an account-deletion request. Anonymised score, feedback-category, target-job-title and Role Match fit data (with no link to you) is retained to power percentile rankings and aggregate statistics.</p>
         </div>
         <div class="legal-section">
           <h4>Lawful basis for processing</h4>
@@ -3575,23 +3614,42 @@ BSc Business Management | University of Manchester | 2015–2018`;
   // ── CV SCORE STORAGE IN SUPABASE ─────────────────────────────────────
   // Stores anonymised CV scores to build real percentile data
   // Called after every analysis completes
-  async function storeCVScore(score, industry, issueTags) {
+  const SB_URL = 'https://yweyfioiwwrvbawwuttk.supabase.co';
+  const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3ZXlmaW9pd3dydmJhd3d1dHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMjg0OTksImV4cCI6MjA5NzgwNDQ5OX0.aBfrXzVPpjju0UKpLo02dw-hy7xdiPr0l4If5CsZfbk';
+  const sbHeaders = (extra) => Object.assign({ 'Content-Type': 'application/json', 'apikey': SB_ANON, 'Authorization': 'Bearer ' + SB_ANON }, extra || {});
+
+  // Target job title entered with a scan, reduced to something safe to keep:
+  // lowercase, no emails / links / digits, max 60 chars. Returns null if nothing usable.
+  function sanitiseRoleForStorage(raw) {
+    let t = String(raw == null ? '' : raw).toLowerCase();
+    t = t.replace(/[^\s@]+@[^\s@]+/g, ' ')            // emails
+         .replace(/(https?:\/\/|www\.)\S+/g, ' ')      // links
+         .replace(/[0-9]+/g, ' ')                       // phone numbers, years, ids
+         .replace(/[^a-z&'\-\/ ,.()+]/g, ' ')          // anything odd
+         .replace(/\s+/g, ' ').trim().slice(0, 60).trim();
+    return t.length >= 3 ? t : null;
+  }
+
+  async function storeCVScore(score, industry, issueTags, jobRole) {
     try {
-      await fetch(`${window.SUPABASE_URL || 'https://yweyfioiwwrvbawwuttk.supabase.co'}/rest/v1/cv_scores`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3ZXlmaW9pd3dydmJhd3d1dHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMjg0OTksImV4cCI6MjA5NzgwNDQ5OX0.aBfrXzVPpjju0UKpLo02dw-hy7xdiPr0l4If5CsZfbk',
-          'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3ZXlmaW9pd3dydmJhd3d1dHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMjg0OTksImV4cCI6MjA5NzgwNDQ5OX0.aBfrXzVPpjju0UKpLo02dw-hy7xdiPr0l4If5CsZfbk',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({
-          industry: industry,
-          score: score,
-          issue_tags: Array.isArray(issueTags) ? issueTags : [],
-          submitted_at: new Date().toISOString()
-        })
+      const row = {
+        industry: industry,
+        score: score,
+        issue_tags: Array.isArray(issueTags) ? issueTags : [],
+        submitted_at: new Date().toISOString()
+      };
+      const role = sanitiseRoleForStorage(jobRole);
+      const post = (body) => fetch(SB_URL + '/rest/v1/cv_scores', {
+        method: 'POST', headers: sbHeaders({ 'Prefer': 'return=minimal' }), body: JSON.stringify(body)
       });
+      if (role) {
+        const res = await post(Object.assign({ job_role: role }, row));
+        // If the job_role column doesn't exist yet (migration not run), the insert is
+        // rejected with a 4xx. Store the score without it so no score row is ever lost.
+        if (res && res.ok === false && res.status >= 400 && res.status < 500) await post(row);
+      } else {
+        await post(row);
+      }
     } catch(e) {
       // Non-fatal — score storage is background analytics only
       console.warn('Score storage error (non-fatal):', e);
@@ -3599,25 +3657,32 @@ BSc Business Management | University of Manchester | 2015–2018`;
   }
 
   // ── REAL PERCENTILE FROM STORED SCORES ──────────────────────────────
-  // Fetches real scores for this industry — uses real data once 50+ exist,
-  // falls back to heuristic model below that threshold
+  // Asks the database for the aggregate (cv_percentile function) so the browser never
+  // downloads individual rows. Uses real data once 30+ scores exist for the sector,
+  // otherwise the page keeps the modelled estimate. If the function isn't installed
+  // yet, falls back to the old direct read so nothing breaks before the SQL is run.
   async function getRealPercentile(score, industry) {
     const MIN_SCORES = 30; // switch threshold — n=30 is a standard statistical rule-of-thumb sample size
     try {
-      const res = await fetch(
-        `https://yweyfioiwwrvbawwuttk.supabase.co/rest/v1/cv_scores?industry=eq.${industry}&select=score`,
-        {
-          headers: {
-            'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3ZXlmaW9pd3dydmJhd3d1dHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMjg0OTksImV4cCI6MjA5NzgwNDQ5OX0.aBfrXzVPpjju0UKpLo02dw-hy7xdiPr0l4If5CsZfbk'
-          }
+      let res = await fetch(SB_URL + '/rest/v1/rpc/cv_percentile', {
+        method: 'POST', headers: sbHeaders(), body: JSON.stringify({ p_industry: industry, p_score: score })
+      });
+      if (res.ok) {
+        const rows = await res.json();
+        const r = Array.isArray(rows) ? rows[0] : rows;
+        if (r && typeof r.n === 'number' && r.n >= MIN_SCORES && r.percentile != null) {
+          return { percentile: r.percentile, isReal: true, sampleSize: r.n, median: r.median, p90: r.p90 };
         }
-      );
+        return { percentile: null, isReal: false, sampleSize: (r && r.n) || 0 };
+      }
+      // Function missing / not permitted → legacy path (only works while public read is still on)
+      res = await fetch(SB_URL + '/rest/v1/cv_scores?industry=eq.' + encodeURIComponent(industry) + '&select=score', { headers: { 'apikey': SB_ANON } });
       const data = await res.json();
       if (Array.isArray(data) && data.length >= MIN_SCORES) {
         const scores = data.map(r => r.score).sort((a,b) => a - b);
         const below = scores.filter(s => s < score).length;
         const percentile = Math.round((below / scores.length) * 100);
-        return { percentile, isReal: true, sampleSize: scores.length };
+        return { percentile, isReal: true, sampleSize: scores.length, median: scores[Math.floor(scores.length / 2)], p90: scores[Math.min(scores.length - 1, Math.floor(scores.length * 0.9))] };
       }
     } catch(e) {
       console.warn('Real percentile fetch failed:', e);
