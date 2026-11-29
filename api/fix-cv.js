@@ -146,28 +146,56 @@ export function contentCoverage(cvTextRaw, cvObj) {
   return hit / orig.size;
 }
 
+// A peer comparison is only ever SHOWN when the data genuinely supports the
+// claim "CVs without this issue score higher":
+//   • the gap must favour the claim by at least MIN_PEER_DELTA points, and
+//   • it must be statistically distinguishable from noise (z >= MIN_PEER_Z,
+//     roughly 95% confidence, from the per-group standard deviations).
+// If the view has no standard deviations (older SQL) we demand a bigger gap.
+// Otherwise (flat, negative or noisy) only the prevalence is shown — never a
+// comparison that contradicts or merely wobbles around the claim.
+export const MIN_PEER_DELTA = 2;
+export const MIN_PEER_Z = 2;
+const r1 = x => Math.round(x * 10) / 10;
+
+export function peerComparison(row) {
+  const w = Number(row.avg_with), wo = Number(row.avg_without);
+  if (row.avg_with == null || row.avg_without == null || !isFinite(w) || !isFinite(wo)) return null;
+  // Round FIRST, then subtract, so the three printed numbers always agree.
+  const avgWith = r1(w), avgWithout = r1(wo), delta = r1(avgWithout - avgWith);
+  if (!(delta >= MIN_PEER_DELTA)) return null;
+  const nW = Number(row.n_with), nWo = Number(row.n_without);
+  if (row.sd_with != null && row.sd_without != null && isFinite(Number(row.sd_with)) && isFinite(Number(row.sd_without))) {
+    const se = Math.sqrt(Number(row.sd_with) ** 2 / nW + Number(row.sd_without) ** 2 / nWo);
+    if (se > 0 && delta / se < MIN_PEER_Z) return null;
+  } else if (delta < 3) {
+    return null;
+  }
+  return { avgWith, avgWithout, delta };
+}
+
 export function attachPeerStats(fixes, statRows, industry) {
-  // statRows: [{industry, tag, n_with, n_without, avg_with, avg_without, pct_with}]
+  // statRows: [{industry, tag, n_with, n_without, avg_with, avg_without, sd_with, sd_without, pct_with}]
   const byKey = {};
   (statRows || []).forEach(r => { byKey[`${r.industry}|${r.tag}`] = r; });
   fixes.forEach(f => {
     f.peer = null;
     if (!f.issueTag) return;
-    const pick = [byKey[`${industry}|${f.issueTag}`], byKey[`all|${f.issueTag}`]]
-      .find(r => r && r.n_with >= MIN_PEER_N && r.n_without >= MIN_PEER_N);
-    if (!pick) return;
-    const delta = Math.round((Number(pick.avg_without) - Number(pick.avg_with)) * 10) / 10;
+    const rows = [byKey[`${industry}|${f.issueTag}`], byKey[`all|${f.issueTag}`]]
+      .filter(r => r && r.n_with >= MIN_PEER_N && r.n_without >= MIN_PEER_N);
+    if (!rows.length) return;
+    // Prefer the sector row; use the all-sector row if only it supports a comparison.
+    let pick = rows[0], compare = peerComparison(rows[0]);
+    if (!compare && rows[1]) { const c2 = peerComparison(rows[1]); if (c2) { pick = rows[1]; compare = c2; } }
     f.peer = {
       scope: pick.industry === 'all' ? 'all' : 'industry',
       prevalencePct: Math.round(Number(pick.pct_with)),
-      avgWith: Math.round(Number(pick.avg_with)),
-      avgWithout: Math.round(Number(pick.avg_without)),
-      delta,
-      n: Number(pick.n_with) + Number(pick.n_without)
+      n: Number(pick.n_with) + Number(pick.n_without),
+      compare
     };
   });
-  // Most costly issue first (peer-data driven), unknowns after, stable otherwise.
-  fixes.sort((a, b) => ((b.peer?.delta ?? -99) - (a.peer?.delta ?? -99)));
+  // Biggest SUPPORTED gap first, then prevalence-only, then no-stat. Stable otherwise.
+  fixes.sort((a, b) => ((b.peer?.compare?.delta ?? -99) - (a.peer?.compare?.delta ?? -99)));
   return fixes;
 }
 
