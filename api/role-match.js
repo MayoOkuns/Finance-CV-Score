@@ -6,7 +6,8 @@
 //
 // Cost control: per-IP limiter + the same shared daily circuit breaker as
 // /api/analyse (increment_daily_analysis). No temperature is sent
-// (claude-sonnet-5 rejects it). Nothing about the CV is stored.
+// (claude-sonnet-5 rejects it). The CV is never stored. Only anonymised numbers are
+// logged (top role + the fit for each role); no CV text, email or IP. See logMatch().
 
 const rateLimitMap = new Map();
 const RATE_LIMIT = 8;
@@ -81,6 +82,7 @@ export const ROLES = [
 const ROLE_BY_ID = new Map(ROLES.map((r, i) => [r.id, { ...r, order: i }]));
 const MIN_VALID = 40;     // of ROLES.length: reject output that skipped too many roles
 const TOP_N = 5, OTHERS_N = 7;
+const ROLES_VERSION = 'rm2-' + ROLES.length;   // changes whenever the role list size changes; bump manually if titles change
 
 const clean = (v, max) => String(v == null ? '' : v)
   .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -110,10 +112,37 @@ export function buildRanking(raw) {
     .sort((a, b) => b.fit - a.fit || a.order - b.order);
   const base = r => ({ id: r.id, title: r.title, sector: r.sector, sectorLabel: SECTOR_LABELS[r.sector], fit: r.fit });
   return {
+    // `all` = every validated role's fit (id -> 0-100). Used only for anonymised
+    // logging server-side; the handler strips it before responding.
+    all: Object.fromEntries(ranked.map(r => [r.id, r.fit])),
     headline: clean(raw.headline, 260),
     top: ranked.slice(0, TOP_N).map(r => ({ ...base(r), evidence: (detail.get(r.id) || {}).evidence || '', gap: (detail.get(r.id) || {}).gap || '' })),
     others: ranked.slice(TOP_N, TOP_N + OTHERS_N).map(base)
   };
+}
+
+// Fire-and-forget anonymised log of a completed match: which role came top and the fit
+// for every role. Needs SUPABASE_URL + SUPABASE_SERVICE_KEY (the table has no public
+// access). Never throws, never delays the user for long, and never blocks the response
+// if Supabase is down or the table doesn't exist yet. Exported for tests.
+export async function logMatch(full, env = process.env, fetchFn = fetch) {
+  try {
+    const url = env.SUPABASE_URL, key = env.SUPABASE_SERVICE_KEY;
+    if (!url || !key || !full || !full.all || !full.top || !full.top[0]) return false;
+    const top = full.top[0];
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2500);
+    try {
+      const r = await fetchFn(`${url}/rest/v1/role_match_results`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}`, Prefer: 'return=minimal' },
+        body: JSON.stringify({ roles_version: ROLES_VERSION, top_role: top.id, top_sector: top.sector, top_fit: top.fit, fits: full.all }),
+        signal: ctl.signal
+      });
+      if (!r.ok) console.warn('role-match log failed (non-fatal):', r.status);
+      return r.ok;
+    } finally { clearTimeout(timer); }
+  } catch (e) { console.warn('role-match log failed (non-fatal):', e.message); return false; }
 }
 
 export default async function handler(req, res) {
@@ -213,11 +242,13 @@ Return ONLY valid JSON (no markdown, no backticks) with exactly this shape. "fit
     if (parsed.looksLikeCv === false) {
       return res.status(422).json({ error: "That doesn't look like a CV. Please paste or upload your CV text." });
     }
-    const result = buildRanking(parsed);
-    if (!result) {
+    const full = buildRanking(parsed);
+    if (!full) {
       console.error('role-match: unusable ranking', JSON.stringify(parsed).slice(0, 300));
       return res.status(500).json({ error: 'Role Match is temporarily unavailable. Please try again.' });
     }
+    const { all, ...result } = full;
+    await logMatch(full);            // bounded by a 2.5s timeout; failure never affects the response
     return res.status(200).json({ success: true, result });
   } catch (err) {
     console.error('role-match error:', err.message);
