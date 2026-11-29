@@ -575,34 +575,43 @@
   <div class="rm-chart" aria-hidden="true">
     <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid meet">
       <g class="rm-grid"><line x1="0" y1="20" x2="320" y2="20"/><line x1="0" y1="50" x2="320" y2="50"/><line x1="0" y1="80" x2="320" y2="80"/><line x1="0" y1="110" x2="320" y2="110"/></g>
-      <g id="rmCandles"></g>
+      <g id="rmCandles" class="ld-candles"></g>
       <polyline class="rm-trend" points="8,98 36,90 64,94 92,76 120,82 148,62 176,68 204,48 232,54 260,34 288,40 312,22"/>
     </svg>
   </div>
-  <div class="rm-ticker" aria-hidden="true"><div class="rm-ticker-track" id="rmTicker"></div></div>
-  <div class="rm-prog" id="rmProg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Matching progress (estimated)"><span id="rmProgFill"></span></div>
-  <div class="loading-steps" id="rmSteps">
+  <div class="rm-ticker" aria-hidden="true"><div class="rm-ticker-track ld-ticker" id="rmTicker"></div></div>
+  <div class="rm-prog ld-prog" id="rmProg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Matching progress (estimated)"><span id="rmProgFill" class="ld-fill"></span></div>
+  <div class="loading-steps ld-steps" id="rmSteps">
     <div class="loading-step"><span class="step-dot"></span>Reading your CV</div>
     <div class="loading-step"><span class="step-dot"></span>Pulling out your skills, tools and qualifications</div>
     <div class="loading-step"><span class="step-dot"></span>Comparing against 40+ finance job titles</div>
     <div class="loading-step"><span class="step-dot"></span>Weighing the evidence for each role</div>
     <div class="loading-step"><span class="step-dot"></span>Ranking your best fits</div>
   </div>
-  <p class="rm-wait" id="rmWait"></p>
+  <p class="rm-wait ld-wait" id="rmWait"></p>
 </section>
 
 <!-- LOADING -->
-<div class="loading-state" id="loadingState">
-  <div class="spinner"></div>
-  <p style="font-size:16px;font-weight:600;">Scanning your CV…</p>
-  <p style="font-size:13px;color:var(--ink-light);margin-top:4px">This takes about 45 seconds</p>
-  <div class="loading-steps" id="loadingSteps">
+<div class="rm-load" id="loadingState" aria-live="polite">
+  <h2>Scanning your CV</h2>
+  <p class="rm-load-sub">This usually takes <strong>about 45 seconds</strong>. Please keep this tab open. Your CV isn't stored on our servers.</p>
+  <div class="rm-chart" aria-hidden="true">
+    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid meet">
+      <g class="rm-grid"><line x1="0" y1="20" x2="320" y2="20"/><line x1="0" y1="50" x2="320" y2="50"/><line x1="0" y1="80" x2="320" y2="80"/><line x1="0" y1="110" x2="320" y2="110"/></g>
+      <g class="ld-candles"></g>
+      <polyline class="rm-trend" points="8,98 36,90 64,94 92,76 120,82 148,62 176,68 204,48 232,54 260,34 288,40 312,22"/>
+    </svg>
+  </div>
+  <div class="rm-ticker" aria-hidden="true"><div class="rm-ticker-track ld-ticker"></div></div>
+  <div class="rm-prog ld-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Scan progress (estimated)"><span class="ld-fill"></span></div>
+  <div class="loading-steps ld-steps" id="loadingSteps">
     <div class="loading-step" id="step1"><span class="step-dot"></span>Parsing document structure</div>
     <div class="loading-step" id="step2"><span class="step-dot"></span>Running ATS compatibility check</div>
     <div class="loading-step" id="step3"><span class="step-dot"></span>Analysing keyword density</div>
     <div class="loading-step" id="step4"><span class="step-dot"></span>Scoring formatting & readability</div>
     <div class="loading-step" id="step5"><span class="step-dot"></span>Generating improvement plan</div>
   </div>
+  <p class="rm-wait ld-wait"></p>
 </div>
 
 <!-- RESULTS -->
@@ -1033,8 +1042,6 @@
     if (window.va) { try { window.va('event', { name, ...(props||{}) }); } catch(e) {} }
   }
 
-  let analysisIv = null;
-
   // Which CV text to analyse. A file upload keeps its FULL text in cvFileText while the
   // box only shows a 5,000-char preview, so use the full text only while the box still
   // holds that untouched preview. Otherwise (pasted, edited, or replaced) the box wins,
@@ -1063,15 +1070,8 @@
     document.getElementById('heroSection').style.display = 'none';
     document.getElementById('uploadSection').style.display = 'none';
     document.getElementById('proofBar').style.display = 'none';
-    document.getElementById('loadingState').classList.add('active');
-    const steps = ['step1','step2','step3','step4','step5']; let i = 0;
-    clearInterval(analysisIv);
     const errBox = document.getElementById('analysisError'); if (errBox) errBox.style.display = 'none';
-    analysisIv = setInterval(() => {
-      if (i > 0) { document.getElementById(steps[i-1]).classList.remove('active-step'); document.getElementById(steps[i-1]).classList.add('done'); }
-      if (i < steps.length) { document.getElementById(steps[i]).classList.add('active-step'); i++; }
-      else clearInterval(analysisIv);
-    }, 2400);
+    ldStart('loadingState', 'scan');
     callClaudeAPI(cvText, selectedIndustry);
     trackEvent('cv_analysed', { industry: selectedIndustry, has_jd: !!jdText });
     if (typeof gtag !== 'undefined') gtag('event', 'cv_analysed', { event_category: 'engagement', event_label: selectedIndustry });
@@ -1083,10 +1083,7 @@
   // wrong score is worse than an honest retry, and it would also pollute the
   // stored scores used for percentiles. Nothing is scored or saved on failure.
   function analysisFailed(message) {
-    clearInterval(analysisIv);
-    ['step1','step2','step3','step4','step5'].forEach(id => {
-      const e = document.getElementById(id); if (e) e.classList.remove('active-step', 'done');
-    });
+    ldStop();
     document.getElementById('loadingState').classList.remove('active');
     document.getElementById('heroSection').style.display = '';
     document.getElementById('uploadSection').style.display = '';
@@ -1147,17 +1144,22 @@
     } catch (e) {}
   }
 
-  // ── Loading screen (shown only while we wait for the AI) ────────────
-  // The progress bar is a TIME ESTIMATE, not real progress: it climbs towards ~94% over
-  // RM_EST seconds and then holds (it never claims 100% until results arrive).
-  const RM_EST = 45;
-  const RM_STEP_AT = [0, 0.1, 0.3, 0.55, 0.8];        // fraction of RM_EST at which each step starts
-  const RM_TICKER = ['M&A Analyst', 'Global Equity Analyst', 'Performance Analyst', 'ECM Analyst', 'Credit Risk Analyst', 'FP&A Analyst',
-    'Equity Research Associate', 'Portfolio Analyst', 'Private Equity Analyst', 'Actuarial Analyst', 'Treasury Analyst', 'Markets Sales Analyst', 'Compliance Analyst', 'Data Analyst (Fintech)'];
-  let rmT0 = 0;
+  // ── Loading screen (shared by the CV scorer and Role Match) ──────────
+  // Shown only while we wait for the AI. The progress bar is a TIME ESTIMATE, not real
+  // progress: it climbs towards ~94% over LD_EST seconds and then holds (it never claims
+  // 100% until the results actually arrive).
+  const LD_EST = 45;
+  const LD_STEP_AT = [0, 0.1, 0.3, 0.55, 0.8];        // fraction of LD_EST at which each of the 5 steps starts
+  const LD_TICKERS = {
+    match: ['M&A Analyst', 'Global Equity Analyst', 'Performance Analyst', 'ECM Analyst', 'Credit Risk Analyst', 'FP&A Analyst',
+      'Equity Research Associate', 'Portfolio Analyst', 'Private Equity Analyst', 'Actuarial Analyst', 'Treasury Analyst', 'Markets Sales Analyst', 'Compliance Analyst', 'Data Analyst (Fintech)'],
+    scan: ['ATS compatibility', 'Keyword density', 'Formatting & layout', 'Action verbs', 'Quantified achievements', 'Bullet structure',
+      'Sector keywords', 'Peer percentile', 'Readability', 'Summary strength', 'Education & credentials', 'Experience flow']
+  };
+  let ldT0 = 0, ldRoot = null;
 
-  function rmBuildLoading() {
-    const c = document.getElementById('rmCandles');
+  function ldBuild(root, kind) {
+    const c = root.querySelector('.ld-candles');
     if (c && !c.firstChild) {
       const NS = 'http://www.w3.org/2000/svg', rows = [[78,100],[70,96],[74,92],[58,84],[62,80],[46,70],[52,72],[36,58],[40,56],[26,46],[30,44],[16,34]];
       rows.forEach((r, i) => {
@@ -1168,31 +1170,46 @@
         g.appendChild(w); g.appendChild(b); c.appendChild(g);
       });
     }
-    const t = document.getElementById('rmTicker');
-    if (t && !t.firstChild) { for (let k = 0; k < 2; k++) RM_TICKER.forEach(n => { const s = document.createElement('span'); const b = document.createElement('b'); b.textContent = '▲'; s.appendChild(b); s.appendChild(document.createTextNode(n)); t.appendChild(s); }); }
+    const t = root.querySelector('.ld-ticker');
+    if (t && !t.firstChild) { for (let k = 0; k < 2; k++) LD_TICKERS[kind].forEach(n => { const sp = document.createElement('span'); const b = document.createElement('b'); b.textContent = '▲'; sp.appendChild(b); sp.appendChild(document.createTextNode(n)); t.appendChild(sp); }); }
   }
 
-  function rmTick() {
-    const t = (Date.now() - rmT0) / 1000, frac = Math.min(1, t / RM_EST);
+  function ldTick() {
+    if (!ldRoot) return;
+    const t = (Date.now() - ldT0) / 1000, frac = Math.min(1, t / LD_EST);
     const pct = Math.min(94, Math.round(94 * frac));
-    const fill = document.getElementById('rmProgFill'), prog = document.getElementById('rmProg');
+    const fill = ldRoot.querySelector('.ld-fill'), prog = ldRoot.querySelector('.ld-prog');
     if (fill) fill.style.width = pct + '%';
-    if (prog) { prog.setAttribute('aria-valuenow', String(pct)); prog.classList.toggle('waiting', t > RM_EST); }
-    const steps = document.querySelectorAll('#rmSteps .loading-step');
-    let cur = 0; RM_STEP_AT.forEach((f, i) => { if (t >= f * RM_EST) cur = i; });
-    steps.forEach((el, i) => { el.classList.toggle('done', i < cur); el.classList.toggle('active-step', i === cur); });
-    const w = document.getElementById('rmWait'); if (w) w.textContent = t > RM_EST + 10 ? 'Taking a little longer than usual. Hang tight, your results are on the way.' : '';
+    if (prog) { prog.setAttribute('aria-valuenow', String(pct)); prog.classList.toggle('waiting', t > LD_EST); }
+    let cur = 0; LD_STEP_AT.forEach((f, i) => { if (t >= f * LD_EST) cur = i; });
+    ldRoot.querySelectorAll('.ld-steps .loading-step').forEach((el, i) => { el.classList.toggle('done', i < cur); el.classList.toggle('active-step', i === cur); });
+    const w = ldRoot.querySelector('.ld-wait'); if (w) w.textContent = t > LD_EST + 10 ? 'Taking a little longer than usual. Hang tight, your results are on the way.' : '';
   }
+  let ldTimer = null;
+  function ldStart(rootId, kind) {
+    ldRoot = document.getElementById(rootId); ldBuild(ldRoot, kind); ldT0 = Date.now(); ldTick();
+    clearInterval(ldTimer); ldTimer = setInterval(ldTick, 250);
+    ldRoot.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  // The answer has arrived: show a completed state for the brief pause before results appear.
+  function ldFinish() {
+    clearInterval(ldTimer); if (!ldRoot) return;
+    const fill = ldRoot.querySelector('.ld-fill'), prog = ldRoot.querySelector('.ld-prog');
+    if (fill) fill.style.width = '100%';
+    if (prog) { prog.setAttribute('aria-valuenow', '100'); prog.classList.remove('waiting'); }
+    ldRoot.querySelectorAll('.ld-steps .loading-step').forEach(el => { el.classList.remove('active-step'); el.classList.add('done'); });
+    const w = ldRoot.querySelector('.ld-wait'); if (w) w.textContent = '';
+  }
+  function ldStop() { clearInterval(ldTimer); if (ldRoot) { ldRoot.classList.remove('active'); ldRoot = null; } }
+
   function rmLoadingStart() {
-    rmBuildLoading(); rmT0 = Date.now(); rmTick();
-    clearInterval(rmTimer); rmTimer = setInterval(rmTick, 250);
     document.getElementById('heroSection').style.display = 'none';
     document.getElementById('uploadSection').style.display = 'none';
     document.getElementById('proofBar').style.display = 'none';
-    document.getElementById('rmLoading').classList.add('active');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    ldStart('rmLoading', 'match');
   }
-  function rmLoadingStop() { clearInterval(rmTimer); const e = document.getElementById('rmLoading'); if (e) e.classList.remove('active'); }
+  function rmLoadingStop() { ldStop(); }
   function rmShowForm() {
     document.getElementById('heroSection').style.display = '';
     document.getElementById('uploadSection').style.display = '';
@@ -1232,7 +1249,7 @@
       if (res.ok && data.success && data.result && Array.isArray(data.result.top) && data.result.top.length) {
         rmSet(key, data.result);
         rmFinishBusy();
-        trackEvent('rolematch_completed', { top: data.result.top[0].id, saved: false, secs: Math.round((Date.now() - rmT0) / 1000) });
+        trackEvent('rolematch_completed', { top: data.result.top[0].id, saved: false, secs: Math.round((Date.now() - ldT0) / 1000) });
         if (typeof gtag !== 'undefined') gtag('event', 'rolematch_completed', { event_category: 'engagement', event_label: data.result.top[0].id });
         renderRoleMatch(data.result, false);
       } else if (res.status === 429 && data.capReached) {
@@ -1377,7 +1394,7 @@
       if (entry && entry.results[keys.sub]) {          // exact same CV (and JD) scored before
         skipScoreStore = true; scanSource = 'saved';
         trackEvent('scan_saved_result_used', { industry: industry });
-        setTimeout(() => showResults(entry.results[keys.sub]), 1200);
+        ldFinish(); setTimeout(() => showResults(entry.results[keys.sub]), 1200);
         return;
       }
 
@@ -1399,7 +1416,7 @@
         if (!hadAnchor) SCAN_PIN_FIELDS.forEach(f => { if (f in result) e.anchor[f] = result[f]; });
         e.results[keys.sub] = result;
         scanSet(keys.key, e);
-        setTimeout(() => showResults(result), 400);
+        ldFinish(); setTimeout(() => showResults(result), 400);
       } else if (res.status === 429 && data.capReached) {
         analysisFailed("We've hit today's free analysis limit. Please try again tomorrow. Your CV has not been scored or saved.");
       } else {
@@ -2093,6 +2110,7 @@
 
   function showResults(data) {
     analysisData = data;
+    ldStop();
     document.getElementById('loadingState').classList.remove('active');
     document.getElementById('resultsSection').classList.add('active');
     window.scrollTo({top:0,behavior:'smooth'});
