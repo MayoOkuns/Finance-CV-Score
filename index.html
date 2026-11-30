@@ -884,11 +884,19 @@
       </div>
       <p style="font-size:11px;color:var(--ink-light);line-height:1.5;margin:-6px 0 16px">Your score, percentile, key issues and keyword analysis stay free. Fair use: up to 10 CV fixes per day (resets at midnight UK time).</p>
 
-      <p style="font-size:12px;color:var(--ink-mid);line-height:1.5;margin:0 0 12px"><strong>What happens next:</strong> after you pay you'll choose a password to create your account (about 20 seconds), then your Fix starts straight away on your CV.</p>
       <div class="modal-input-group" style="margin-bottom:8px">
         <label>Your email <span style="color:var(--ink-light);font-weight:400;font-size:11px">(pre-fills checkout)</span></label>
-        <input type="email" id="emailInput" placeholder="you@email.com">
+        <input type="email" id="emailInput" placeholder="you@email.com" autocomplete="email">
       </div>
+
+      <div class="modal-input-group" id="payPwGroup" style="margin-bottom:8px">
+        <label for="payPassword">Create a password <span style="color:var(--ink-light);font-weight:400;font-size:11px">(for your account)</span></label>
+        <div style="position:relative">
+          <input type="password" id="payPassword" placeholder="At least 8 characters" autocomplete="new-password" style="padding-right:64px">
+          <button type="button" id="payPwToggle" onclick="togglePayPw()" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#2563EB;font-size:12px;font-weight:600;cursor:pointer;padding:6px">Show</button>
+        </div>
+      </div>
+      <p id="payNextNote" style="font-size:12px;color:var(--ink-mid);line-height:1.5;margin:0 0 12px"><strong>What happens next:</strong> once you've paid, your account is created and you're signed in automatically, then your Fix starts straight away on your CV. Keep your password safe: you'll use it to sign in on other devices.</p>
 
       <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;font-size:12px;color:var(--ink-light)">
         <input type="checkbox" id="marketingOptIn" style="margin-top:2px;flex-shrink:0">
@@ -1430,6 +1438,7 @@
     const email = (inp.value || '').trim();
     if (!/^\S+@\S+\.\S+$/.test(email)) { showToast('Please enter a valid email address.'); return; }
     btn.disabled = true; btn.textContent = 'Unlocking…';
+    try { localStorage.setItem('fcv_known_email', email); } catch (e) {}   // pre-fills the CV Pro pop-up later
     try {
       await fetch('/api/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
     } catch (e) { console.warn('Role match gate email error:', e); }   // same fail-open behaviour as the scorer's gate
@@ -2370,7 +2379,30 @@
   }
 
   // ===== PAYMENT MODAL =====
-  function openPaymentModal() { document.getElementById('paymentModal').classList.add('open'); document.body.style.overflow='hidden'; trackEvent('payment_modal_opened', { industry: selectedIndustry }); }
+  function openPaymentModal() { document.getElementById('paymentModal').classList.add('open'); document.body.style.overflow='hidden'; trackEvent('payment_modal_opened', { industry: selectedIndustry }); try { preparePaymentModal(); } catch (e) { console.warn('Payment modal prefill failed (non-fatal):', e); } }
+
+  // Pre-fills the email (signed-in account first, otherwise the email they gave to unlock their score) and
+  // hides the password box for people who are already signed in, since they already have an account.
+  async function preparePaymentModal() {
+    const emailEl = document.getElementById('emailInput'), pwGroup = document.getElementById('payPwGroup'), note = document.getElementById('payNextNote');
+    let known = '';
+    try { known = localStorage.getItem('fcv_known_email') || ''; } catch (e) {}
+    const signedIn = await claimCurrentEmail();
+    if (signedIn) {
+      if (emailEl && !emailEl.value) emailEl.value = signedIn;
+      if (pwGroup) pwGroup.style.display = 'none';
+      if (note) note.innerHTML = "<strong>What happens next:</strong> once you've paid, CV Pro is added to your account (you're already signed in) and your Fix starts straight away on your CV.";
+    } else {
+      if (emailEl && !emailEl.value && known) emailEl.value = known;
+      if (pwGroup) pwGroup.style.display = '';
+    }
+  }
+  function togglePayPw() {
+    const i = document.getElementById('payPassword'), b = document.getElementById('payPwToggle');
+    const show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    b.textContent = show ? 'Hide' : 'Show';
+  }
   function closePaymentModal() { document.getElementById('paymentModal').classList.remove('open'); document.body.style.overflow=''; }
   document.getElementById('paymentModal').addEventListener('click', function(e) { if (e.target === this) closePaymentModal(); });
 
@@ -2381,6 +2413,17 @@
     const email = document.getElementById('emailInput').value.trim();
     if (!email || !email.includes('@')) { showToast('Please enter a valid email address.'); return; }
 
+    // Password for the new account (hidden for people who are already signed in). It is kept only in
+    // this tab's session storage so the account can be created the moment the payment is confirmed;
+    // it is never sent anywhere before then, and it is removed as soon as it has been used.
+    const pwGroup = document.getElementById('payPwGroup');
+    let newPw = '';
+    if (pwGroup && pwGroup.style.display !== 'none') {
+      newPw = document.getElementById('payPassword').value;
+      if (newPw.length < 8) { showToast('Please choose a password of at least 8 characters.'); document.getElementById('payPassword').focus(); return; }
+    }
+    try { localStorage.setItem('fcv_known_email', email); } catch (e) {}
+
     const btn = document.getElementById('payBtn');
     btn.disabled = true;
     btn.innerHTML = '<div class="rewrite-spinner" style="width:20px;height:20px;border-width:2px;margin:0"></div> Redirecting to checkout…';
@@ -2388,6 +2431,7 @@
     // Store email + the analysis so we can restore it and auto-unlock Pro on return
     try {
       sessionStorage.setItem('fcvs_email', email);
+      if (newPw) sessionStorage.setItem('fcvs_pw', newPw); else sessionStorage.removeItem('fcvs_pw');
       if (analysisData) {
         sessionStorage.setItem('fcvs_analysis', JSON.stringify({
           analysisData, cvText, jobRole, jdText, industry: selectedIndustry
@@ -2596,7 +2640,7 @@
   async function signOutUser() {
     try { const c = await getAuthClient(); await c.auth.signOut(); } catch (e) { console.warn('Sign out error:', e); }
     // This browser stops being recognised as a CV Pro owner until they sign in again.
-    try { localStorage.removeItem('fcv_pro_owner_email'); } catch (e) {}
+    try { localStorage.removeItem('fcv_pro_owner_email'); localStorage.removeItem('fcv_known_email'); } catch (e) {}
     scanClearAll(); rmClearAll();   // saved reports hold CV-derived text: don't leave them on a shared computer
     accountIsPro = false; lastSyncedToken = '';
     location.reload();
@@ -2659,6 +2703,9 @@
 
   async function startClaim(sid) {
     claimSid = sid;
+    // Password chosen in the payment pop-up (if any). Read once and removed straight away.
+    let storedPw = '';
+    try { storedPw = sessionStorage.getItem('fcvs_pw') || ''; sessionStorage.removeItem('fcvs_pw'); } catch (e) {}
     try {
       const res = await fetch('/api/claim-cvpro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sid }) });
       const out = await res.json().catch(() => ({}));
@@ -2672,11 +2719,42 @@
       }
       claimEmail = out.email;
       if ((await claimCurrentEmail()) === claimEmail) { finishClaim(); return; }   // already signed in as the buyer
+      if (storedPw) { await autoClaim(storedPw); return; }                          // they already chose a password before paying
       openClaimModal();
     } catch (e) {
       console.warn('Claim lookup failed (non-fatal):', e);
       showToast('Payment received. Please sign in with the email you paid with to unlock CV Pro.');
     }
+  }
+
+  // Payment confirmed and a password was chosen in the pop-up: create the account, sign in and
+  // run the Fix with no further typing. Any problem falls back to the account box.
+  async function autoClaim(pw) {
+    showToast('✅ Payment received. Setting up your account…');
+    claimBusy = true;
+    const fallback = (kind, msg, existing) => { openClaimModal(); if (existing) setClaimMode(true); showClaimMsg(kind, msg); };
+    try {
+      const res = await fetch('/api/claim-cvpro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: claimSid, password: pw }) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.success) { fallback('err', out.message || "We couldn't set up your account automatically. Please choose a password to continue. You have not been charged again."); return; }
+      const c = await getAuthClient();
+      if (out.exists) {
+        // They already had an account: try the password they just typed (it works if they reuse their own).
+        const si0 = await c.auth.signInWithPassword({ email: claimEmail, password: pw });
+        if (!si0.error && si0.data && si0.data.session) { authToastPending = false; trackEvent('claim_signed_in', { existing: true, auto: true }); finishClaim(); return; }
+        fallback('info', 'You already have an account with this email. Enter your existing password to continue.', true);
+        return;
+      }
+      trackEvent('claim_account_created', { auto: true });
+      const si = await c.auth.signInWithPassword({ email: claimEmail, password: pw });
+      if (si.error || !(si.data && si.data.session)) { fallback('err', "Your account is ready but we couldn't sign you in automatically. Please enter your password to continue."); return; }
+      authToastPending = false;
+      trackEvent('claim_signed_in', { existing: false, auto: true });
+      finishClaim();
+    } catch (e) {
+      console.warn('Auto account setup failed:', e);
+      fallback('err', 'Something went wrong setting up your account. Please choose a password to continue. You have not been charged again.');
+    } finally { claimBusy = false; }
   }
 
   async function submitClaim() {
@@ -3528,7 +3606,7 @@ BSc Business Management | University of Manchester | 2015–2018`;
         </div>
         <div class="legal-section">
           <h4>Data retention</h4>
-          <p>Your CV text is sent to our AI provider to generate your analysis and is <strong>not stored on our servers</strong>. To keep your score consistent when you re-scan an unchanged CV, a copy of your latest results (CV score reports and Role Match results) is saved in your own browser on your device only (for up to 30 days; clearing your browser data or signing out removes it). We retain your email address and account details for as long as you have an account, and delete them within 30 days of an account-deletion request. Anonymised score, feedback-category, target-job-title and Role Match fit data (with no link to you) is retained to power percentile rankings and aggregate statistics.</p>
+          <p>Your CV text is sent to our AI provider to generate your analysis and is <strong>not stored on our servers</strong>. To keep your score consistent when you re-scan an unchanged CV, a copy of your latest results (CV score reports and Role Match results) is saved in your own browser on your device only (for up to 30 days; clearing your browser data or signing out removes it). Your browser also remembers the email you entered, to pre-fill forms, until you sign out or clear your data. We retain your email address and account details for as long as you have an account, and delete them within 30 days of an account-deletion request. Anonymised score, feedback-category, target-job-title and Role Match fit data (with no link to you) is retained to power percentile rankings and aggregate statistics.</p>
         </div>
         <div class="legal-section">
           <h4>Lawful basis for processing</h4>
@@ -3759,6 +3837,7 @@ BSc Business Management | University of Manchester | 2015–2018`;
     }
     btn.textContent = 'Unlocking…';
     btn.disabled = true;
+    try { localStorage.setItem('fcv_known_email', email); } catch (e) {}   // pre-fills the CV Pro pop-up later
     // Submit to waitlist
     try {
       await fetch('/api/waitlist', {
