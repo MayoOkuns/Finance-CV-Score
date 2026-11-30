@@ -276,9 +276,12 @@
   .paywall-guarantee { margin-top:14px; font-size:12px; color:rgba(255,255,255,.4); position:relative; }
 
   /* ===== PAYMENT MODAL ===== */
-  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:1000; display:none; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(4px); }
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10000; display:none; align-items:flex-start; justify-content:center; padding:20px; backdrop-filter:blur(4px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  /* z-index sits above the cookie banner (9999) so it can't cover a modal's buttons. A tall modal
+     (e.g. the payment one on a phone) scrolls inside the overlay instead of being cut off;
+     margin:auto keeps short modals centred. */
   .modal-overlay.open { display:flex; }
-  .modal { background:var(--white); border-radius:20px; width:100%; max-width:480px; overflow:hidden; animation:slideUp .25s ease; }
+  .modal { background:var(--white); border-radius:20px; width:100%; max-width:480px; overflow:hidden; animation:slideUp .25s ease; margin:auto; flex-shrink:0; }
   @keyframes slideUp { from { transform:translateY(24px); opacity:0; } to { transform:translateY(0); opacity:1; } }
   .modal-header { padding:24px 28px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
   .modal-header-left h3 { font-family:'Instrument Serif',serif; font-size:22px; letter-spacing:-0.3px; }
@@ -338,7 +341,7 @@
   .proof-label { font-size:12px; color:var(--ink-light); }
 
   /* TOAST */
-  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--ink); color:white; font-size:14px; font-weight:500; padding:12px 20px; border-radius:10px; z-index:2000; transition:transform .3s ease; white-space:nowrap; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--ink); color:white; font-size:14px; font-weight:500; padding:12px 20px; border-radius:10px; z-index:10001; transition:transform .3s ease; white-space:nowrap; }
   .toast.show { transform:translateX(-50%) translateY(0); }
 
 
