@@ -835,6 +835,27 @@
   </div>
 </div>
 
+<!-- ===== POST-PAYMENT: CREATE ACCOUNT (email pre-filled from the Stripe payment) ===== -->
+<div class="modal-overlay" id="claimModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <div class="modal-header-left">
+        <h3 id="claimTitle">Payment received. One last step</h3>
+        <p id="claimSub">Choose a password to create your account. That keeps CV Pro on your account for any device, and your Fix starts the moment you're in.</p>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="auth-msg" id="claimMsg" role="alert"></div>
+      <div class="modal-input-group"><label for="claimEmail">Your email (from your payment)</label><input type="email" id="claimEmail" readonly autocomplete="username" style="background:var(--surface,#f5f5f4);cursor:default"></div>
+      <div class="modal-input-group"><label for="claimPassword" id="claimPwLabel">Choose a password</label><input type="password" id="claimPassword" placeholder="At least 8 characters" autocomplete="new-password"></div>
+      <div class="modal-input-group" id="claimConfirmWrap"><label for="claimConfirm">Confirm password</label><input type="password" id="claimConfirm" placeholder="Confirm password" autocomplete="new-password"></div>
+      <button class="pay-btn" id="claimSubmitBtn" onclick="submitClaim()">Create account &amp; start my Fix</button>
+      <p class="modal-secure" style="margin-top:12px">You've already paid. There is no further charge.</p>
+      <p style="text-align:center;margin:8px 0 0"><button type="button" class="footer-link" id="claimSkipBtn" onclick="skipClaim()" style="font-size:12px">Skip for now</button></p>
+    </div>
+  </div>
+</div>
+
 <!-- ===== PAYMENT MODAL ===== -->
 <div class="modal-overlay" id="paymentModal">
   <div class="modal">
@@ -860,6 +881,7 @@
       </div>
       <p style="font-size:11px;color:var(--ink-light);line-height:1.5;margin:-6px 0 16px">Your score, percentile, key issues and keyword analysis stay free. Fair use: up to 10 CV fixes per day (resets at midnight UK time).</p>
 
+      <p style="font-size:12px;color:var(--ink-mid);line-height:1.5;margin:0 0 12px"><strong>What happens next:</strong> after you pay you'll choose a password to create your account (about 20 seconds), then your Fix starts straight away on your CV.</p>
       <div class="modal-input-group" style="margin-bottom:8px">
         <label>Your email <span style="color:var(--ink-light);font-weight:400;font-size:11px">(pre-fills checkout)</span></label>
         <input type="email" id="emailInput" placeholder="you@email.com">
@@ -926,12 +948,19 @@
 
 <script>
   let cvFileText = '', cvText = '', jobRole = '', jdText = '', analysisData = null, rewriteText = '', proUnlocked = false;
+  // Declared up here (not further down) because checkPaidReturn() runs during page load and
+  // reaches code that uses these; a later declaration would be unusable at that point.
+  let emailGatePassed = false;
+  const SB_URL = 'https://yweyfioiwwrvbawwuttk.supabase.co';
+  const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3ZXlmaW9pd3dydmJhd3d1dHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMjg0OTksImV4cCI6MjA5NzgwNDQ5OX0.aBfrXzVPpjju0UKpLo02dw-hy7xdiPr0l4If5CsZfbk';
+  const sbHeaders = (extra) => Object.assign({ 'Content-Type': 'application/json', 'apikey': SB_ANON, 'Authorization': 'Bearer ' + SB_ANON }, extra || {});
 
   // ── AUTO-UNLOCK ON RETURN FROM STRIPE ──────────────────────────────
   // Called at bottom of script after all functions are defined
   function checkPaidReturn() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('paid') === 'true' || params.get('cvpro') === 'success') {
+      const claimSidParam = params.get('session_id') || '';   // Stripe adds this when the return URL contains {CHECKOUT_SESSION_ID}
       window.history.replaceState({}, '', window.location.pathname);
       try {
         const savedEmail = sessionStorage.getItem('fcvs_email');
@@ -986,6 +1015,15 @@
         showToast('🎉 Payment successful! Run your CV analysis and Pro will unlock automatically.');
         window._pendingProUnlock = true;
       }
+
+      // New: turn the payment into an account (email pre-filled), then auto-run the Fix.
+      if (/^cs_(live|test)_[A-Za-z0-9]+$/.test(claimSidParam)) {
+        try { sessionStorage.setItem('fcvs_claim', claimSidParam); } catch(e) {}
+        startClaim(claimSidParam);
+      }
+    } else {
+      // Page was refreshed part-way through the account step: offer it again.
+      try { const pending = sessionStorage.getItem('fcvs_claim'); if (pending) startClaim(pending); } catch(e) {}
     }
   }
 
@@ -1297,8 +1335,6 @@
         trackEvent('rolematch_completed', { top: data.result.top[0].id, saved: false, secs: Math.round((Date.now() - ldT0) / 1000) });
         if (typeof gtag !== 'undefined') gtag('event', 'rolematch_completed', { event_category: 'engagement', event_label: data.result.top[0].id });
         renderRoleMatch(data.result, false);
-      } else if (res.status === 429 && !data.capReached) {
-        analysisFailed("You've run a lot of scans in a short time, so we've paused you for a few minutes. Please wait about 10 minutes and try again. Nothing was saved.");
       } else if (res.status === 429 && data.capReached) {
         rmFail("We've hit today's free analysis limit. Please try again tomorrow.");
       } else if ((res.status === 400 || res.status === 422 || res.status === 429) && data.error) {
@@ -1517,6 +1553,8 @@
         e.results[keys.sub] = result;
         scanSet(keys.key, e);
         ldFinish(); setTimeout(() => showResults(result), 400);
+      } else if (res.status === 429 && !data.capReached) {
+        analysisFailed("You've run a lot of scans in a short time, so we've paused you for a few minutes. Please wait about 10 minutes and try again. Nothing was saved.");
       } else if (res.status === 429 && data.capReached) {
         analysisFailed("We've hit today's free analysis limit. Please try again tomorrow. Your CV has not been scored or saved.");
       } else {
@@ -2561,6 +2599,146 @@
     location.reload();
   }
 
+  // ───────── POST-PAYMENT ACCOUNT STEP ─────────
+  // Stripe returns the buyer to /?paid=true&session_id=cs_... . /api/claim-cvpro checks
+  // the payment with Stripe, returns the buyer's email (pre-filled below) and, once they
+  // choose a password, creates the account already confirmed. We then sign them in and
+  // run the Fix on the CV they already scanned (kept in this tab across checkout).
+  let claimSid = '', claimEmail = '', claimExists = false, claimBusy = false;
+
+  function showClaimMsg(kind, text) {
+    const m = document.getElementById('claimMsg');
+    m.className = 'auth-msg' + (kind ? ' ' + kind : '');
+    m.textContent = text;
+    m.style.display = text ? 'block' : 'none';
+  }
+
+  function setClaimMode(exists) {
+    claimExists = !!exists;
+    document.getElementById('claimConfirmWrap').style.display = exists ? 'none' : '';
+    document.getElementById('claimPwLabel').textContent = exists ? 'Your existing password' : 'Choose a password';
+    document.getElementById('claimPassword').placeholder = exists ? 'Your password' : 'At least 8 characters';
+    document.getElementById('claimPassword').autocomplete = exists ? 'current-password' : 'new-password';
+    document.getElementById('claimTitle').textContent = exists ? 'Welcome back. Sign in to continue' : 'Payment received. One last step';
+    document.getElementById('claimSub').textContent = exists
+      ? 'You already have an account with this email, so sign in with it. Your CV Pro purchase is already on it.'
+      : "Choose a password to create your account. That keeps CV Pro on your account for any device, and your Fix starts the moment you're in.";
+    document.getElementById('claimSubmitBtn').textContent = exists ? 'Sign in & start my Fix' : 'Create account & start my Fix';
+  }
+
+  function openClaimModal() {
+    showClaimMsg('', '');
+    setClaimMode(false);
+    document.getElementById('claimEmail').value = claimEmail;
+    document.getElementById('claimPassword').value = '';
+    document.getElementById('claimConfirm').value = '';
+    document.getElementById('claimModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    trackEvent('claim_modal_shown');
+    setTimeout(() => { const i = document.getElementById('claimPassword'); if (i) i.focus(); }, 60);
+  }
+  function closeClaimModal() {
+    document.getElementById('claimModal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  ['claimPassword', 'claimConfirm'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') submitClaim(); });
+  });
+
+  async function claimCurrentEmail() {
+    try {
+      if (!fcvAuth && !hasStoredSession()) return '';
+      const c = await getAuthClient();
+      const { data } = await c.auth.getSession();
+      return data && data.session && data.session.user ? String(data.session.user.email || '').toLowerCase() : '';
+    } catch (e) { return ''; }
+  }
+
+  async function startClaim(sid) {
+    claimSid = sid;
+    try {
+      const res = await fetch('/api/claim-cvpro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sid }) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.success) {
+        if (res.status === 400 || res.status === 404) { try { sessionStorage.removeItem('fcvs_claim'); } catch (e) {} }
+        showToast(res.status === 402
+          ? (out.message || 'Your payment is still being confirmed. Please refresh in a moment.')
+          : 'Payment received. Please sign in with the email you paid with to unlock CV Pro.');
+        trackEvent('claim_lookup_failed', { status: res.status });
+        return;
+      }
+      claimEmail = out.email;
+      if ((await claimCurrentEmail()) === claimEmail) { finishClaim(); return; }   // already signed in as the buyer
+      openClaimModal();
+    } catch (e) {
+      console.warn('Claim lookup failed (non-fatal):', e);
+      showToast('Payment received. Please sign in with the email you paid with to unlock CV Pro.');
+    }
+  }
+
+  async function submitClaim() {
+    if (claimBusy) return;
+    const pw = document.getElementById('claimPassword').value;
+    if (pw.length < 8) { showClaimMsg('err', 'Please use at least 8 characters.'); return; }
+    if (!claimExists && pw !== document.getElementById('claimConfirm').value) { showClaimMsg('err', 'Passwords do not match.'); return; }
+    claimBusy = true;
+    const btn = document.getElementById('claimSubmitBtn');
+    btn.disabled = true; btn.textContent = claimExists ? 'Signing in…' : 'Creating your account…';
+    showClaimMsg('', '');
+    try {
+      if (!claimExists) {
+        const res = await fetch('/api/claim-cvpro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: claimSid, password: pw }) });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok || !out.success) {
+          showClaimMsg('err', out.message || 'Something went wrong creating your account. Please try again in a moment. You have not been charged again.');
+          return;
+        }
+        if (out.exists) {
+          setClaimMode(true);
+          document.getElementById('claimPassword').value = '';
+          showClaimMsg('info', 'You already have an account with this email. Enter your existing password to continue.');
+          return;
+        }
+        trackEvent('claim_account_created');
+      }
+      const c = await getAuthClient();
+      const si = await c.auth.signInWithPassword({ email: claimEmail, password: pw });
+      if (si.error || !(si.data && si.data.session)) throw (si.error || new Error('Sign in failed'));
+      authToastPending = false;
+      trackEvent('claim_signed_in', { existing: claimExists });
+      closeClaimModal();
+      finishClaim();
+    } catch (e) {
+      showClaimMsg('err', claimExists ? 'That password was not correct. Please try again.' : ((e && e.message) || 'Sign in failed. Please try again.'));
+    } finally {
+      claimBusy = false;
+      btn.disabled = false;
+      btn.textContent = claimExists ? 'Sign in & start my Fix' : 'Create account & start my Fix';
+    }
+  }
+
+  function skipClaim() {
+    try { sessionStorage.removeItem('fcvs_claim'); } catch (e) {}
+    closeClaimModal();
+    trackEvent('claim_skipped');
+    showToast('No problem. CV Pro is unlocked here. Use Sign in any time to get it on other devices.');
+  }
+
+  // Account is ready: run the Fix straight away on the CV they already scanned.
+  function finishClaim() {
+    try { sessionStorage.removeItem('fcvs_claim'); } catch (e) {}
+    if (!(cvText && analysisData)) {
+      showToast("✅ You're in and CV Pro is unlocked. Scan your CV, then tap Fix my CV.");
+      return;
+    }
+    if (!proUnlocked) unlockPro();
+    const fc = document.getElementById('fixCard');
+    if (fc) fc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast('✅ Account ready. Starting your Fix…');
+    trackEvent('claim_autorun_fix');
+    setTimeout(() => { try { requestFix('full'); } catch (e) { console.error(e); } }, 400);
+  }
+
   // Restore a previous session (so Pro is recognised automatically on return).
   if (hasStoredSession()) { getAuthClient().catch(e => console.warn('Auth init failed (non-fatal):', e.message)); }
 
@@ -3517,7 +3695,6 @@ BSc Business Management | University of Manchester | 2015–2018`;
   } catch (e) {}
 
   // ── EMAIL GATE & CV SCORE STORAGE ───────────────────────────────────
-  let emailGatePassed = false;
 
   function showEmailGate() {
     // Check if already passed this session
@@ -3616,9 +3793,6 @@ BSc Business Management | University of Manchester | 2015–2018`;
   // ── CV SCORE STORAGE IN SUPABASE ─────────────────────────────────────
   // Stores anonymised CV scores to build real percentile data
   // Called after every analysis completes
-  const SB_URL = 'https://yweyfioiwwrvbawwuttk.supabase.co';
-  const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3ZXlmaW9pd3dydmJhd3d1dHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMjg0OTksImV4cCI6MjA5NzgwNDQ5OX0.aBfrXzVPpjju0UKpLo02dw-hy7xdiPr0l4If5CsZfbk';
-  const sbHeaders = (extra) => Object.assign({ 'Content-Type': 'application/json', 'apikey': SB_ANON, 'Authorization': 'Bearer ' + SB_ANON }, extra || {});
 
   // Target job title entered with a scan, reduced to something safe to keep:
   // lowercase, no emails / links / digits, max 60 chars. Returns null if nothing usable.
